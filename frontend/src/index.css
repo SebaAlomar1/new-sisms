@@ -1,0 +1,332 @@
+@import "tailwindcss";
+@import "./theme/tokens.css";
+@import "./theme/typography.css";
+@import "./theme/public-pages.css";
+@import "./theme/header.css";
+@import "./theme/dashboard.css";
+@import "./theme/incidents-table.css";
+@import "./theme/government-portal.css";
+@import "./theme/portal-auth.css";
+@import "./theme/kb-portal.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant rtl (&:where([dir="rtl"], [dir="rtl"] *));
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+
+  --color-bg-main: var(--bg-main);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+
+  --color-text-main: var(--text-main);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-on-primary: var(--on-primary);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+  --shadow-nav: var(--shadow-nav);
+  --shadow-modal: var(--shadow-modal);
+  --shadow-glow: var(--shadow-glow);
+
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+
+  --font-sans: var(--font-family);
+  --font-en: var(--font-sans-en);
+  --font-ar: var(--font-sans-ar);
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+  --tracking-caps: 0.06em;
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background-color: transparent;
+    color: var(--text-main);
+    font-family: var(--font-family);
+    line-height: var(--leading-normal);
+    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition:
+      background-color var(--duration-normal) var(--ease-out-expo),
+      color var(--duration-normal) var(--ease-out-expo);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(133 188 232 / 0.38);
+    color: var(--text-main);
+  }
+}
+
+@layer utilities {
+  .app-mesh {
+    position: relative;
+    min-height: 100dvh;
+    background-color: var(--bg-main);
+  }
+
+  .app-mesh::before {
+    content: "";
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 85% 55% at 8% -8%, var(--mesh-accent-1), transparent 52%),
+      radial-gradient(ellipse 65% 45% at 92% 2%, var(--mesh-accent-2), transparent 48%),
+      radial-gradient(ellipse 55% 35% at 50% 100%, var(--mesh-accent-3), transparent 42%);
+  }
+
+  .app-mesh::after {
+    content: "";
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='1' cy='1' r='0.6' fill='%231d5a94' fill-opacity='0.08'/%3E%3C/svg%3E");
+    background-size: 32px 32px;
+  }
+
+  .app-mesh > *:not(header) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .text-gradient-brand {
+    background: var(--gradient-brand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* KPI / stat cards — ambient glow orb */
+  .stat-card::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: auto -20% -30% auto;
+    width: 55%;
+    height: 70%;
+    border-radius: 50%;
+    background: var(--gradient-stat-glow);
+    opacity: 0.85;
+  }
+
+  .stat-card::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 3px;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--palette-400) 35%,
+      var(--palette-600) 65%,
+      transparent 100%
+    );
+    opacity: 0.55;
+  }
+
+  .dark .stat-card::after {
+    opacity: 0.35;
+  }
+
+  /* Primary button depth */
+  .btn-brand-gradient {
+    background-image: var(--gradient-primary-btn);
+    box-shadow: var(--shadow-btn);
+  }
+
+  .btn-brand-gradient:hover:not(:disabled) {
+    background-image: var(--gradient-primary-btn-hover);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .animate-fade-in {
+    animation: fade-in var(--duration-slow) var(--ease-out-expo) both;
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up var(--duration-slow) var(--ease-out-expo) both;
+  }
+
+  .animate-scale-in {
+    animation: scale-in var(--duration-normal) var(--ease-spring) both;
+  }
+
+  /* Dashboard: fixed top bar beside sidebar — see dashboard.css */
+
+  .dashboard-promo-btn {
+    transition:
+      filter var(--duration-normal) var(--ease-out-expo),
+      transform var(--duration-fast) var(--ease-out-expo),
+      box-shadow var(--duration-normal) var(--ease-out-expo);
+  }
+
+  .dashboard-promo-btn:hover {
+    filter: brightness(0.92);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .dashboard-promo-btn:active {
+    transform: scale(0.98);
+  }
+
+  /* Sidebar: hide nav labels when icon-only (no stray Arabic glyphs) */
+  [data-sidebar-collapsed="true"] .sidebar-nav-label,
+  [data-sidebar-collapsed="true"] .sidebar-brand-label {
+    display: none !important;
+    width: 0 !important;
+    max-width: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* Login page */
+  .login-page-shell::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(145deg, var(--mesh-accent-2) 0%, var(--mesh-accent-3) 45%, transparent 70%),
+      radial-gradient(ellipse 70% 50% at 20% 10%, var(--mesh-accent-1), transparent 55%),
+      radial-gradient(ellipse 60% 45% at 85% 85%, var(--mesh-accent-1), transparent 50%);
+  }
+
+  .login-logo-glow {
+    background: var(--gradient-brand);
+    box-shadow: var(--shadow-glow);
+    animation: login-logo-pulse 3s ease-in-out infinite;
+  }
+
+  .login-card {
+    animation: fade-in-up var(--duration-slow) var(--ease-out-expo) both;
+    animation-delay: 80ms;
+  }
+
+  .login-submit-btn:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes login-logo-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(133 188 232 / 0.24), 0 8px 28px rgb(29 90 148 / 0.24);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgb(133 188 232 / 0.32), 0 12px 36px rgb(29 90 148 / 0.32);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  TECHNICIAN
+  ADMIN
+}
+
+enum IncidentPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IncidentStatus {
+  NEW
+  IN_PROGRESS
+  NEEDS_INFO
+  RESOLVED
+  CLOSED
+  PENDING_ROUTING
+  WAITING_PARTS
+  WAITING_OTHER_ENTITY
+  TRANSFERRED_TO_OTHER_DEPT
+  PARTIALLY_PROCESSED
+  CANCELLED_BY_CITIZEN
+  UNPROCESSABLE
+  IN_EXECUTION
+  COMPLETED
+  DELAYED
+  CLOSED_WITHOUT_SOLUTION
+}
+
+enum NotificationType {
+  STATUS_CHANGED
+  NEW_COMMENT
+  ESCALATION
+  ASSIGNED
+  INCIDENT_CREATED
+  SLA_WARNING
+}
+
+enum CityRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+/** Governorate / city — scopes directorates and incident analytics. */
+model City {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  nameAr    String   @map("name_ar")
+  nameEn    String   @map("name_en")
+  region    String?
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+
+  departments ServiceDepartment[]
+  incidents   Incident[]
+  cityRequests CityRequest[]
+  users       User[]
+  slaPolicy   SlaPolicy?
+
+  @@map("cities")
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  fullName      String   @map("full_name")
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  role          Role
+  department    String
+  cityId          Int?      @map("city_id")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  city               City?            @relation(fields: [cityId], references: [id])
+  authTokens         AuthToken[]
+  createdIncidents   Incident[]       @relation("IncidentCreator")
+  assignedIncidents  Incident[]       @relation("IncidentTechnician")
+  comments           Comment[]
+  knowledgeArticles  KnowledgeBase[]  @relation("KbAuthor")
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+  defaultForDepartment ServiceDepartment? @relation("DepartmentDefaultTechnician")
+  cityRequestsSubmitted CityRequest[]     @relation("CityRequestRequester")
+  cityRequestsResolved  CityRequest[]     @relation("CityRequestResolver")
+
+  @@index([cityId])
+  @@map("users")
+}
+
+model AuthToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      AuthTokenType
+  tokenHash String        @map("token_hash")
+  expiresAt DateTime      @map("expires_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+  usedAt    DateTime?     @map("used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+/** Organizational service desk unit — routes incidents to one default technician. */
+model ServiceDepartment {
+  id                  Int      @id @default(autoincrement())
+  code                String
+  nameAr              String   @map("name_ar")
+  nameEn              String   @map("name_en")
+  sortOrder           Int      @default(0) @map("sort_order")
+  isActive            Boolean  @default(true) @map("is_active")
+  cityId              Int      @map("city_id")
+  defaultTechnicianId String?  @unique @map("default_technician_id") @db.Uuid
+
+  city              City       @relation(fields: [cityId], references: [id])
+  defaultTechnician User?      @relation("DepartmentDefaultTechnician", fields: [defaultTechnicianId], references: [id])
+  incidents         Incident[]
+
+  @@unique([cityId, code])
+  @@index([cityId])
+  @@map("service_departments")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String   @db.Text
+  incidents   Incident[]
+  knowledge   KnowledgeBase[]
+  aiAnalyses  AiAnalysis[] @relation("PredictedCategory")
+
+  @@map("categories")
+}
+
+model Incident {
+  id           Int               @id @default(autoincrement())
+  title        String
+  description  String            @db.Text
+  location     String
+  priority     IncidentPriority
+  status       IncidentStatus    @default(NEW)
+  creatorId    String            @map("creator_id") @db.Uuid
+  technicianId         String?  @map("technician_id") @db.Uuid
+  serviceDepartmentId  Int?     @map("service_department_id")
+  categoryId           Int      @map("category_id")
+  cityId               Int      @map("city_id")
+  resolutionSummary    String?  @map("resolution_summary") @db.Text
+  startTime            DateTime @default(now()) @map("start_time")
+  endTime              DateTime? @map("end_time")
+  cancelledAt          DateTime? @map("cancelled_at")
+  cancelReason         String?  @map("cancel_reason") @db.Text
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  resolvedAt           DateTime? @map("resolved_at")
+
+  creator           User              @relation("IncidentCreator", fields: [creatorId], references: [id])
+  technician        User?             @relation("IncidentTechnician", fields: [technicianId], references: [id])
+  serviceDepartment ServiceDepartment? @relation(fields: [serviceDepartmentId], references: [id])
+  category          Category          @relation(fields: [categoryId], references: [id])
+  city              City              @relation(fields: [cityId], references: [id])
+
+  comments    Comment[]
+  attachments Attachment[]
+  sla         SlaManagement?
+  aiAnalysis  AiAnalysis?
+  auditLogs   AuditLog[]
+  notifications Notification[]
+  referredByDupAnalysis AiAnalysis[] @relation("AiDuplicateOfOriginal")
+
+  @@index([creatorId])
+  @@index([technicianId])
+  @@index([serviceDepartmentId])
+  @@index([status])
+  @@index([categoryId])
+  @@index([cityId])
+  @@index([createdAt])
+  @@map("incidents")
+}
+
+model Comment {
+  id          Int      @id @default(autoincrement())
+  incidentId  Int      @map("incident_id")
+  userId      String   @map("user_id") @db.Uuid
+  commentText String   @map("comment_text") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([incidentId])
+  @@map("comments")
+}
+
+model Attachment {
+  id         Int      @id @default(autoincrement())
+  incidentId Int      @map("incident_id")
+  filePath   String   @map("file_path")
+  fileType   String   @map("file_type")
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+  @@map("attachments")
+}
+
+model KnowledgeBase {
+  id             Int      @id @default(autoincrement())
+  title          String
+  content        String   @db.Text
+  attachmentsUrl String?  @map("attachments_url")
+  categoryId     Int      @map("category_id")
+  authorId       String   @map("author_id") @db.Uuid
+  isPublished    Boolean  @default(false) @map("is_published")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  category Category @relation(fields: [categoryId], references: [id])
+  author   User     @relation("KbAuthor", fields: [authorId], references: [id])
+  suggestedInAi AiAnalysis[] @relation("SuggestedKb")
+
+  @@index([categoryId])
+  @@index([isPublished])
+  @@map("knowledge_base")
+}
+
+model SlaManagement {
+  id                Int       @id @default(autoincrement())
+  incidentId        Int       @unique @map("incident_id")
+  dueDate           DateTime  @map("due_date")
+  escalationLevel   Int       @default(0) @map("escalation_level")
+  isEscalated       Boolean   @default(false) @map("is_escalated")
+  lastEscalatedAt   DateTime? @map("last_escalated_at")
+  warningSentAt     DateTime? @map("warning_sent_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([dueDate])
+  @@map("sla_management")
+}
+
+/** Per-city SLA resolution targets (days by priority). */
+model SlaPolicy {
+  id                 Int      @id @default(autoincrement())
+  cityId             Int      @unique @map("city_id")
+  highPriorityDays   Int      @default(2) @map("high_priority_days")
+  mediumPriorityDays Int      @default(3) @map("medium_priority_days")
+  lowPriorityDays    Int      @default(7) @map("low_priority_days")
+  waitPeriodDays     Int      @default(1) @map("wait_period_days")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  city City @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@map("sla_settings")
+}
+
+model AiAnalysis {
+  id                  Int      @id @default(autoincrement())
+  incidentId          Int      @unique @map("incident_id")
+  predictedCategoryId Int      @map("predicted_category_id")
+  confidenceScore     Decimal  @map("confidence_score") @db.Decimal(5, 4)
+  isDuplicateOf       Int?     @map("is_duplicate_of")
+  suggestedKbId       Int?     @map("suggested_kb_id")
+
+  incident            Incident       @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  predictedCategory   Category       @relation("PredictedCategory", fields: [predictedCategoryId], references: [id])
+  duplicateOfOriginal Incident?      @relation("AiDuplicateOfOriginal", fields: [isDuplicateOf], references: [id])
+  suggestedKb         KnowledgeBase? @relation("SuggestedKb", fields: [suggestedKbId], references: [id])
+
+  @@map("ai_analysis")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  incidentId Int      @map("incident_id")
+  actorId    String   @map("actor_id") @db.Uuid
+  action     String
+  oldValue   String?  @map("old_value") @db.Text
+  newValue   String?  @map("new_value") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  actor    User     @relation(fields: [actorId], references: [id])
+
+  @@index([incidentId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  userId     String           @map("user_id") @db.Uuid
+  incidentId Int?             @map("incident_id")
+  message    String           @db.Text
+  isRead     Boolean          @default(false) @map("is_read")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  type       NotificationType
+
+  user     User      @relation(fields: [userId], references: [id])
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+/** User-submitted request to add a city not in the dropdown — admin-only queue. */
+model CityRequest {
+  id                Int               @id @default(autoincrement())
+  requesterId       String            @map("requester_id") @db.Uuid
+  requestedCityName String            @map("requested_city_name")
+  status            CityRequestStatus @default(PENDING)
+  createdAt         DateTime          @default(now()) @map("created_at")
+  resolvedAt        DateTime?         @map("resolved_at")
+  resolvedById      String?           @map("resolved_by_id") @db.Uuid
+  createdCityId     Int?              @map("created_city_id")
+
+  requester   User  @relation("CityRequestRequester", fields: [requesterId], references: [id])
+  resolvedBy  User? @relation("CityRequestResolver", fields: [resolvedById], references: [id])
+  createdCity City? @relation(fields: [createdCityId], references: [id])
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("city_requests")
+}

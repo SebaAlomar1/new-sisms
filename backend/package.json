@@ -1,0 +1,59 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:seed": "tsx prisma/seed.ts",
+    "seed:kb": "tsx scripts/seed-kb-articles.ts",
+    "cleanup:kb": "tsx scripts/cleanup-legacy-kb.ts",
+    "seed:demo-users": "tsx scripts/ensure-demo-users.ts",
+    "seed:org": "tsx scripts/ensure-org-departments.ts",
+    "cleanup:cities": "tsx scripts/cleanup-junk-cities.ts",
+    "worker:sla": "tsx src/worker/sla-worker.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.8.2",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.2",
+    "node-cron": "^3.0.3",
+    "socket.io": "^4.8.1",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.18",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.15.18",
+    "@types/node-cron": "^3.0.11",
+    "@eslint/js": "^9.26.0",
+    "@types/supertest": "^6.0.3",
+    "eslint": "^9.26.0",
+    "globals": "^14.0.0",
+    "typescript-eslint": "^8.32.0",
+    "prisma": "6.8.2",
+    "supertest": "^7.1.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

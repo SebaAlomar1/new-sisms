@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sisms
+      POSTGRES_PASSWORD: sisms
+      POSTGRES_DB: sisms
+    ports:
+      - "5432:5432"
+    volumes:
+      - sisms_pg:/var/lib/postgresql/data
+
+volumes:
+  sisms_pg:

@@ -1,0 +1,55 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../axios";
+
+export type SlaPolicy = {
+  cityId: number;
+  highPriorityDays: number;
+  mediumPriorityDays: number;
+  lowPriorityDays: number;
+  updatedAt: string;
+};
+
+export type SlaCityStats = {
+  cityId: number;
+  averageResolutionDays: number | null;
+  resolutionCount: number;
+};
+
+export function useSlaPolicy(cityId: number | null) {
+  return useQuery({
+    queryKey: ["slaPolicy", cityId],
+    queryFn: async () => {
+      const { data } = await api.get<SlaPolicy>("/api/system/sla-policy", { params: { cityId } });
+      return data;
+    },
+    enabled: cityId != null,
+  });
+}
+
+export function useSlaCityStats(cityId: number | null) {
+  return useQuery({
+    queryKey: ["slaStats", cityId],
+    queryFn: async () => {
+      const { data } = await api.get<SlaCityStats>("/api/system/sla-stats", { params: { cityId } });
+      return data;
+    },
+    enabled: cityId != null,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useUpdateSlaPolicy(cityId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: Omit<SlaPolicy, "updatedAt" | "cityId">) => {
+      const { data } = await api.patch<SlaPolicy>("/api/system/sla-policy", payload, {
+        params: { cityId },
+      });
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["slaPolicy", cityId] });
+      void qc.invalidateQueries({ queryKey: ["slaStats", cityId] });
+    },
+  });
+}
