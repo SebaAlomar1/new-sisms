@@ -1,10 +1,10 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { IncidentsListFilters } from "../../api/hooks/useIncidents";
-import { useKbCategories } from "../../api/hooks/useKnowledgeBase";
+import { departmentLabel, useServiceDepartments } from "../../api/hooks/useDepartments";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import { dashboardControlSelect } from "../../theme/classes";
 import { INCIDENT_STATUS_FILTER_OPTIONS } from "../../utils/incidentStatusFilters";
-import { categoryLabel } from "../../utils/categoryLabel";
 
 const PRIORITY_OPTIONS = [
   { value: "LOW", key: "incidents.priorityLow" },
@@ -42,11 +42,14 @@ function ToolbarField({
 
 export function IncidentsTableToolbar({ value, onChange }: Props) {
   const { t, i18n } = useTranslation();
-  const categories = useKbCategories();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
+  const departments = useServiceDepartments(cityId);
 
   const patch = (partial: Partial<IncidentsTableToolbarState>) => {
     onChange({ ...value, ...partial });
   };
+
+  const departmentOptions = departments.data ?? [];
 
   return (
     <div className="incidents-table-toolbar">
@@ -54,10 +57,27 @@ export function IncidentsTableToolbar({ value, onChange }: Props) {
         <select
           id="incidents-filter-status"
           className={dashboardControlSelect}
-          value={value.status ?? ""}
-          onChange={(e) => patch({ status: e.target.value || undefined })}
+          value={
+            value.statusGroup
+              ? `group:${value.statusGroup}`
+              : value.status ?? ""
+          }
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith("group:")) {
+              const group = v.slice(6);
+              if (group === "resolved" || group === "pending" || group === "open") {
+                patch({ statusGroup: group, status: undefined });
+                return;
+              }
+            }
+            patch({ status: v || undefined, statusGroup: undefined });
+          }}
         >
           <option value="">{t("incidents.filterAll")}</option>
+          <option value="group:pending">{t("incidents.filterGroupPending")}</option>
+          <option value="group:resolved">{t("incidents.filterGroupResolved")}</option>
+          <option value="group:open">{t("incidents.filterGroupOpen")}</option>
           {INCIDENT_STATUS_FILTER_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {t(opt.key)}
@@ -84,14 +104,16 @@ export function IncidentsTableToolbar({ value, onChange }: Props) {
         <select
           id="incidents-filter-department"
           className={dashboardControlSelect}
-          value={value.categoryId ?? ""}
-          onChange={(e) => patch({ categoryId: e.target.value ? Number(e.target.value) : undefined })}
-          disabled={categories.isLoading}
+          value={value.serviceDepartmentId ?? ""}
+          onChange={(e) =>
+            patch({ serviceDepartmentId: e.target.value ? Number(e.target.value) : undefined })
+          }
+          disabled={departments.isLoading || (cityId == null && departmentOptions.length === 0)}
         >
           <option value="">{t("incidents.filterAll")}</option>
-          {(categories.data ?? []).map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {categoryLabel(cat, i18n.language, t)}
+          {departmentOptions.map((dept) => (
+            <option key={dept.id} value={dept.id}>
+              {departmentLabel(dept, i18n.language)}
             </option>
           ))}
         </select>

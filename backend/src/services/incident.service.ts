@@ -274,10 +274,11 @@ export class IncidentService {
     }
     this.assertIncidentAccess(incident, userId, role);
 
-    const [commentTimeline, auditTimeline, expectedResolution] = await Promise.all([
+    const [commentTimeline, auditTimeline, expectedResolution, slaTestMode] = await Promise.all([
       this.comments.listByIncident(incidentId),
       this.auditLogs.listByIncident(incidentId),
       this.buildExpectedResolution(incident),
+      this.slaPolicy.isTestModeEnabled(incident.cityId),
     ]);
 
     const timeline = [
@@ -293,7 +294,7 @@ export class IncidentService {
       })),
     ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
-    return { incident, timeline, expectedResolution };
+    return { incident, timeline, expectedResolution, slaTestMode };
   }
 
   /**
@@ -334,7 +335,11 @@ export class IncidentService {
     actorId: string,
     role: Role,
     nextStatus: IncidentStatus,
-    options?: { resolutionSummary?: string }
+    options?: {
+      resolutionSummary?: string;
+      testResolutionDays?: number;
+      testClosedAt?: string;
+    }
   ) {
     const incident = await this.incidents.findById(incidentId);
     if (!incident) {
@@ -359,12 +364,29 @@ export class IncidentService {
     }
 
     const summary = options?.resolutionSummary?.trim();
-    if (nextStatus === "CLOSED") {
-      if (!summary || summary.length < 10) {
+
+    const wantsTestOverride =
+      options?.testResolutionDays != null || options?.testClosedAt != null;
+    let testClosedAt: Date | null = null;
+    if (wantsTestOverride) {
+      const testMode = await this.slaPolicy.isTestModeEnabled(incident.cityId);
+      if (!testMode) {
         throw new AppError(
           400,
-          "Resolution summary is required when closing a report (min 10 characters)"
+          "SLA Test Mode is off. Enable it in SLA settings to set a synthetic resolution time."
         );
+      }
+      const start = incident.startTime ?? incident.createdAt;
+      if (options?.testResolutionDays != null) {
+        testClosedAt = new Date(start.getTime() + options.testResolutionDays * 24 * 60 * 60 * 1000);
+      } else if (options?.testClosedAt) {
+        testClosedAt = new Date(options.testClosedAt);
+        if (Number.isNaN(testClosedAt.getTime())) {
+          throw new AppError(400, "Invalid testClosedAt timestamp");
+        }
+        if (testClosedAt.getTime() < start.getTime()) {
+          throw new AppError(400, "testClosedAt cannot be before the incident start time");
+        }
       }
     }
 
@@ -375,20 +397,29 @@ export class IncidentService {
       endTime?: Date | null;
       resolutionSummary?: string;
     } = { status: nextStatus };
+
+    const applyCloseTimes = (fallbackNow: Date) => {
+      if (testClosedAt) {
+        data.resolvedAt = testClosedAt;
+        data.endTime = testClosedAt;
+        return;
+      }
+      data.resolvedAt = fallbackNow;
+      data.endTime = fallbackNow;
+    };
+
     if (nextStatus === "RESOLVED" || nextStatus === "COMPLETED") {
-      const now = new Date();
-      data.resolvedAt = now;
-      data.endTime = now;
+      applyCloseTimes(new Date());
       if (summary) data.resolutionSummary = summary;
     }
     if (nextStatus === "CLOSED" || nextStatus === "CLOSED_WITHOUT_SOLUTION") {
       if (summary) {
         data.resolutionSummary = summary;
       }
-      if (!incident.resolvedAt) {
-        const now = new Date();
-        data.resolvedAt = now;
-        data.endTime = now;
+      if (testClosedAt) {
+        applyCloseTimes(new Date());
+      } else if (!incident.resolvedAt) {
+        applyCloseTimes(new Date());
       } else if (!incident.endTime) {
         data.endTime = incident.resolvedAt;
       }

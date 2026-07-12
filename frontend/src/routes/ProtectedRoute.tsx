@@ -2,7 +2,6 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAppSelector } from "../hooks/useAppSelector";
-import { useMyCityRequestStatus } from "../api/hooks/useMyCityRequestStatus";
 import type { AdminZone } from "../utils/authPaths";
 import {
   adminZoneForUser,
@@ -33,9 +32,6 @@ export function ProtectedRoute({
   const user = useAppSelector((s) => s.auth.user);
   const userRole = user?.role;
   const location = useLocation();
-  const cityAccess = useMyCityRequestStatus({
-    enabled: status === "authenticated" && Boolean(user) && userRole !== "ADMIN",
-  });
 
   if (status === "unknown") {
     return <SessionLoading />;
@@ -51,15 +47,6 @@ export function ProtectedRoute({
 
   if (userRole && !isKnownRole(userRole)) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-
-  if (userRole !== "ADMIN") {
-    if (cityAccess.isLoading) {
-      return <SessionLoading />;
-    }
-    if (cityAccess.data?.status === "pending") {
-      return <Navigate to="/login" replace />;
-    }
   }
 
   if (roles && userRole && !roles.includes(userRole)) {

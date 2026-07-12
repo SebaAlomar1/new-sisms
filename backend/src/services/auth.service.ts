@@ -8,6 +8,7 @@ import {
   resolveAgencyEmailForCity,
   resolveAgencyLoginEmail,
 } from "../domain/agency-accounts.js";
+import { isDisplayableCity } from "../domain/city-names.js";
 import { verifyStaffRegistration } from "../domain/staff-registration.js";
 import { CityRepository } from "../repositories/city.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
@@ -111,12 +112,15 @@ export class AuthService {
 
   async login(email: string, password: string, cityId?: number) {
     let loginEmail = resolveAgencyLoginEmail(email);
+    let agencyCityRemapped = false;
 
     if (cityId != null && isAgencyLoginEmail(email)) {
       const city = await this.cities.findById(cityId);
-      if (city?.isActive) {
-        loginEmail = resolveAgencyEmailForCity(email, city.code);
+      if (!city?.isActive || !isDisplayableCity(city)) {
+        throw new AppError(400, "Invalid or inactive city");
       }
+      loginEmail = resolveAgencyEmailForCity(email, city.code);
+      agencyCityRemapped = true;
     }
 
     const user = await this.users.findByEmail(loginEmail);
@@ -133,6 +137,14 @@ export class AuthService {
     }
 
     if (cityId != null && user.role === "TECHNICIAN") {
+      // Agency accounts: only persist city after a successful city-scoped remap.
+      if (isAgencyLoginEmail(email) && !agencyCityRemapped) {
+        throw new AppError(400, "City is required for agency login");
+      }
+      const city = await this.cities.findById(cityId);
+      if (!city?.isActive || !isDisplayableCity(city)) {
+        throw new AppError(400, "Invalid or inactive city");
+      }
       await this.users.setCityId(user.id, cityId);
     }
 

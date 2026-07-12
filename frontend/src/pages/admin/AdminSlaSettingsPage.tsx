@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Settings } from "lucide-react";
+import { FlaskConical, Settings } from "lucide-react";
 import {
   useSlaPolicy,
   useUpdateSlaPolicy,
@@ -9,6 +9,7 @@ import {
 } from "../../api/hooks/useSlaPolicy";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { cityLabel, useCities } from "../../api/hooks/useCities";
+import { departmentLabel, useServiceDepartments } from "../../api/hooks/useDepartments";
 import { CityResolutionStatsPanel } from "../../components/dashboard/CityResolutionStatsPanel";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
@@ -22,20 +23,38 @@ import {
   pageTitle,
   sectionIconPrimary,
   sectionTitle,
+  select,
   textError,
 } from "../../theme/classes";
 
-type Form = Omit<SlaPolicy, "updatedAt" | "cityId">;
+type Form = Omit<SlaPolicy, "updatedAt" | "cityId" | "testModeEnabled">;
 
 export function AdminSlaSettingsPage() {
   const { t, i18n } = useTranslation();
   const cityId = useAppSelector((s) => s.city.selectedCityId);
   const citiesQuery = useCities();
   const selectedCity = citiesQuery.data?.find((c) => c.id === cityId);
+  const departments = useServiceDepartments(cityId);
+  const [serviceDepartmentId, setServiceDepartmentId] = useState<number | null>(null);
 
   const q = useSlaPolicy(cityId);
   const update = useUpdateSlaPolicy(cityId);
   const { register, handleSubmit, reset, formState } = useForm<Form>();
+  const [testModeEnabled, setTestModeEnabled] = useState(false);
+  const [testModeSaving, setTestModeSaving] = useState(false);
+
+  useEffect(() => {
+    setServiceDepartmentId(null);
+  }, [cityId]);
+
+  useEffect(() => {
+    const list = departments.data;
+    if (!list?.length) return;
+    setServiceDepartmentId((prev) => {
+      if (prev != null && list.some((d) => d.id === prev)) return prev;
+      return list[0]!.id;
+    });
+  }, [departments.data]);
 
   useEffect(() => {
     if (q.data) {
@@ -44,12 +63,37 @@ export function AdminSlaSettingsPage() {
         mediumPriorityDays: q.data.mediumPriorityDays,
         lowPriorityDays: q.data.lowPriorityDays,
       });
+      setTestModeEnabled(Boolean(q.data.testModeEnabled));
     }
   }, [q.data, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
-    await update.mutateAsync(values);
+    await update.mutateAsync({
+      highPriorityDays: values.highPriorityDays,
+      mediumPriorityDays: values.mediumPriorityDays,
+      lowPriorityDays: values.lowPriorityDays,
+      testModeEnabled,
+    });
   });
+
+  const toggleTestMode = async () => {
+    if (!q.data) return;
+    const next = !testModeEnabled;
+    setTestModeEnabled(next);
+    setTestModeSaving(true);
+    try {
+      await update.mutateAsync({
+        highPriorityDays: q.data.highPriorityDays,
+        mediumPriorityDays: q.data.mediumPriorityDays,
+        lowPriorityDays: q.data.lowPriorityDays,
+        testModeEnabled: next,
+      });
+    } catch {
+      setTestModeEnabled(!next);
+    } finally {
+      setTestModeSaving(false);
+    }
+  };
 
   if (cityId == null) {
     return (
@@ -73,6 +117,32 @@ export function AdminSlaSettingsPage() {
           </p>
         ) : null}
         <p className={`mt-2 ${mutedText}`}>{t("adminSla.existingNote")}</p>
+      </div>
+
+      <div className={cardPadding}>
+        <Label htmlFor="sla-department">{t("adminSla.departmentFilter")}</Label>
+        <select
+          id="sla-department"
+          className={`${select} mt-1.5`}
+          value={serviceDepartmentId ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            setServiceDepartmentId(v ? Number(v) : null);
+          }}
+          disabled={departments.isLoading || !departments.data?.length}
+          aria-label={t("adminSla.departmentFilter")}
+        >
+          {!departments.data?.length ? (
+            <option value="">{t("adminSla.departmentLoading")}</option>
+          ) : (
+            departments.data.map((d) => (
+              <option key={d.id} value={d.id}>
+                {departmentLabel(d, i18n.language)}
+              </option>
+            ))
+          )}
+        </select>
+        <p className={`mt-2 text-xs ${mutedText}`}>{t("adminSla.departmentFilterHint")}</p>
       </div>
 
       {q.isLoading ? <p className={mutedText}>{t("adminSla.loading")}</p> : null}
@@ -116,6 +186,48 @@ export function AdminSlaSettingsPage() {
             </div>
           </div>
 
+          <div
+            className={`rounded-2xl border p-4 ${
+              testModeEnabled
+                ? "border-amber-400/50 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-950/30"
+                : "border-border/60 bg-bg-secondary/40"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-semibold text-text-main">
+                  <FlaskConical className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden />
+                  {t("adminSla.testModeTitle")}
+                </p>
+                <p className={`mt-1 text-xs ${mutedText}`}>{t("adminSla.testModeLead")}</p>
+                <p
+                  className={`mt-2 text-xs font-medium ${
+                    testModeEnabled ? "text-amber-800 dark:text-amber-200" : mutedText
+                  }`}
+                >
+                  {testModeEnabled ? t("adminSla.testModeOnHint") : t("adminSla.testModeOffHint")}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={testModeEnabled}
+                aria-label={t("adminSla.testModeTitle")}
+                disabled={testModeSaving || update.isPending}
+                onClick={() => void toggleTestMode()}
+                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+                  testModeEnabled ? "bg-amber-500" : "bg-border"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 start-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                    testModeEnabled ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
           {update.isSuccess ? <p className={alertSuccess}>{t("adminSla.saved")}</p> : null}
           {update.isError ? (
             <p className={textError}>{t("adminSla.saveError", { message: formatApiError(update.error, t) })}</p>
@@ -130,7 +242,7 @@ export function AdminSlaSettingsPage() {
         </form>
       ) : null}
 
-      <CityResolutionStatsPanel cityId={cityId} />
+      <CityResolutionStatsPanel cityId={cityId} serviceDepartmentId={serviceDepartmentId} />
     </div>
   );
 }

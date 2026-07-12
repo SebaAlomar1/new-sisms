@@ -26,6 +26,7 @@ import {
   dashboardPageShell,
   dashboardQueueRow,
   dashboardSectionTitle,
+  incidentTitleQueue,
   mutedText,
 } from "../../theme/classes";
 
@@ -94,29 +95,40 @@ export function EmployeeHomePage() {
       />
 
       <DashboardSectionMotion>
-        <DashboardKpiGrid loading={summary.isLoading} error={summary.isError ? summary.error : undefined} data={s} />
+        <DashboardKpiGrid
+          loading={summary.isLoading}
+          error={summary.isError ? summary.error : undefined}
+          data={s}
+          incidentsPath="/user/incidents"
+        />
       </DashboardSectionMotion>
 
       <DashboardSectionMotion>
         <div className={dashboardMiniStatGrid}>
-          <article className={dashboardMiniStatCard}>
+          <Link to="/user/incidents" className={`${dashboardMiniStatCard} block no-underline`}>
             <p className={dashboardMetricLabel}>
               {t("user.myReportsCount")}
             </p>
             <p className={dashboardMetricValue}>{stats.total}</p>
-          </article>
-          <article className={`${dashboardMiniStatCard} border-primary/40 bg-primary-soft/40`}>
+          </Link>
+          <Link
+            to="/user/incidents?statusGroup=open"
+            className={`${dashboardMiniStatCard} block border-primary/40 bg-primary-soft/40 no-underline`}
+          >
             <p className={dashboardMetricLabel}>
               {t("user.openReportsCount")}
             </p>
             <p className={`${dashboardMetricValue} text-primary`}>{stats.open}</p>
-          </article>
-          <article className={`${dashboardMiniStatCard} border-success/35 bg-success/10`}>
+          </Link>
+          <Link
+            to="/user/incidents?statusGroup=resolved"
+            className={`${dashboardMiniStatCard} block border-success/35 bg-success/10 no-underline`}
+          >
             <p className={dashboardMetricLabel}>
               {t("user.closedReportsCount")}
             </p>
             <p className={`${dashboardMetricValue} text-success`}>{stats.closed}</p>
-          </article>
+          </Link>
         </div>
       </DashboardSectionMotion>
 
@@ -136,8 +148,8 @@ export function EmployeeHomePage() {
             {rows.slice(0, 6).map((r) => (
               <Link key={r.id} to={`/user/incidents/${r.id}`} className={dashboardQueueRow}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="min-w-0 text-base font-medium text-text-main">
-                    {r.title}
+                  <span className={incidentTitleQueue} title={r.title}>
+                    {r.title?.trim() ? r.title : "—"}
                   </span>
                   <StatusBadge status={r.status} />
                 </div>

@@ -66,6 +66,10 @@ export class AnalyticsRepository {
    * Sliding-window average of the most recent similar closed incidents
    * (department+priority → category+priority → city+priority). Does not
    * mutate official SLA policy values.
+   *
+   * Window membership is ordered by real close time (`updatedAt`), not by
+   * `endTime`. Test Mode sets a synthetic `endTime` for duration math; ordering
+   * by `endTime` would wrongly drop short resolutions from the window.
    */
   async similarResolutionStats(input: {
     cityId: number;
@@ -79,7 +83,7 @@ export class AnalyticsRepository {
     const { where, similarity } = similarResolutionWhere(input);
     const rows = await prisma.incident.findMany({
       where,
-      orderBy: [{ endTime: "desc" }, { resolvedAt: "desc" }],
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       take: windowSize,
       select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
     });
@@ -97,17 +101,26 @@ export class AnalyticsRepository {
    */
   async slidingWindowTrend(
     cityId: number,
-    options?: { take?: number; windowSize?: number; priority?: IncidentPriority }
+    options?: {
+      take?: number;
+      windowSize?: number;
+      priority?: IncidentPriority;
+      serviceDepartmentId?: number;
+    }
   ): Promise<SlidingWindowPoint[]> {
     const take = options?.take ?? 20;
     const windowSize = options?.windowSize ?? SIMILAR_RESOLUTION_WINDOW;
     const where = resolutionAverageWhere({
       cityId,
       ...(options?.priority ? { priority: options.priority } : {}),
+      ...(options?.serviceDepartmentId != null
+        ? { serviceDepartmentId: options.serviceDepartmentId }
+        : {}),
     });
     const rows = await prisma.incident.findMany({
       where,
-      orderBy: [{ endTime: "desc" }, { resolvedAt: "desc" }],
+      // Real close sequence (see similarResolutionStats).
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       take,
       select: {
         priority: true,
@@ -115,6 +128,7 @@ export class AnalyticsRepository {
         endTime: true,
         createdAt: true,
         resolvedAt: true,
+        updatedAt: true,
       },
     });
     // chronological oldest → newest among the recent sample
@@ -126,7 +140,7 @@ export class AnalyticsRepository {
       if (d == null) continue;
       days.push(d);
       metas.push({
-        at: row.endTime ?? row.resolvedAt ?? row.createdAt,
+        at: row.updatedAt,
         priority: row.priority,
       });
     }

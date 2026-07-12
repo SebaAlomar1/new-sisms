@@ -83,4 +83,11 @@ describe("incident-analytics", () => {
     // after 10 enters, 1 drops: (2+3+4+5+10)/5 = 4.8
     expect(series[5]).toEqual({ index: 5, expectedDays: 4.8, sampleCount: 5 });
   });
+
+  it("drops the oldest closure when a 6th sample enters (4,6,5,3,2 → +1 = 3.4)", () => {
+    const series = slidingWindowSeries([4, 6, 5, 3, 2, 1], 5);
+    expect(series[4]).toEqual({ index: 4, expectedDays: 4, sampleCount: 5 });
+    // (6+5+3+2+1)/5 = 3.4 — the initial 4 drops out
+    expect(series[5]).toEqual({ index: 5, expectedDays: 3.4, sampleCount: 5 });
+  });
 });

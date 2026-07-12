@@ -7,6 +7,7 @@ export type SlaPolicyDto = {
   highPriorityDays: number;
   mediumPriorityDays: number;
   lowPriorityDays: number;
+  testModeEnabled: boolean;
   updatedAt: string;
 };
 
@@ -44,11 +45,24 @@ export class SlaPolicyService {
     return toDto(p);
   }
 
-  async update(cityId: number, input: Omit<SlaPolicyDto, "updatedAt" | "cityId">): Promise<SlaPolicyDto> {
+  async isTestModeEnabled(cityId: number): Promise<boolean> {
+    const policy = await this.getPolicy(cityId);
+    return policy.testModeEnabled;
+  }
+
+  async update(
+    cityId: number,
+    input: Omit<SlaPolicyDto, "updatedAt" | "cityId">
+  ): Promise<SlaPolicyDto> {
     if (input.highPriorityDays < 1 || input.mediumPriorityDays < 1 || input.lowPriorityDays < 1) {
       throw new AppError(400, "Resolution days must be at least 1");
     }
-    const updated = await this.repo.update(cityId, input);
+    const updated = await this.repo.update(cityId, {
+      highPriorityDays: input.highPriorityDays,
+      mediumPriorityDays: input.mediumPriorityDays,
+      lowPriorityDays: input.lowPriorityDays,
+      testModeEnabled: input.testModeEnabled,
+    });
     this.invalidateCache(cityId);
     return toDto(updated);
   }
@@ -70,6 +84,7 @@ function toDto(p: SlaPolicyRecord): SlaPolicyDto {
     highPriorityDays: p.highPriorityDays,
     mediumPriorityDays: p.mediumPriorityDays,
     lowPriorityDays: p.lowPriorityDays,
+    testModeEnabled: p.testModeEnabled,
     updatedAt: p.updatedAt.toISOString(),
   };
 }

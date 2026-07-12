@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, HelpCircle, MapPin } from "lucide-react";
+import { Check, ChevronDown, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { CITY_NOT_LISTED } from "../../constants/city";
 import { cityAuthLabel, dedupeCitiesByNormalizedName, filterCitiesForAuthPicker } from "../../utils/cityDisplay";
+import { normalizeCityNameForMatch } from "../../utils/cityMatch";
 import { cityLabel, useCities, type CityRow } from "../../api/hooks/useCities";
 import { easeOutExpo } from "../../theme/motion";
 
@@ -19,8 +19,6 @@ export type CityDropdownProps = {
   id?: string;
   compact?: boolean;
   className?: string;
-  /** Show "My city is not listed" — login/register only. */
-  showNotListedOption?: boolean;
   /** Dark dashboard top bar styling */
   inHeader?: boolean;
   /** Highlight auth field when validation failed */
@@ -39,7 +37,6 @@ export function CityDropdown({
   id,
   compact = false,
   className = "",
-  showNotListedOption = false,
   inHeader = false,
   invalid = false,
   ariaDescribedBy,
@@ -56,26 +53,32 @@ export function CityDropdown({
   const [open, setOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null);
 
-  const isNotListed = value === CITY_NOT_LISTED;
-
   useEffect(() => {
     if (citiesQuery.isLoading || cities.length === 0) return;
-    if (!value || isNotListed) return;
-    if (!cities.some((c) => String(c.id) === value)) {
-      onChange("");
+    if (!value) return;
+    if (cities.some((c) => String(c.id) === value)) return;
+
+    // Remap stale/duplicate IDs to the kept row with the same Arabic name.
+    const stale = rawCities.find((c) => String(c.id) === value);
+    if (stale) {
+      const key = normalizeCityNameForMatch(stale.nameAr);
+      const remapped = cities.find((c) => normalizeCityNameForMatch(c.nameAr) === key);
+      if (remapped) {
+        onChange(String(remapped.id));
+        return;
+      }
     }
-  }, [citiesQuery.isLoading, cities, value, isNotListed, onChange]);
+    onChange("");
+  }, [citiesQuery.isLoading, cities, rawCities, value, onChange]);
 
   const selectedCity = cities.find((c) => String(c.id) === value);
-  const selectedLabel = isNotListed
-    ? t("city.notListed")
-    : selectedCity
-      ? isAuth
-        ? cityAuthLabel(selectedCity)
-        : cityLabel(selectedCity, i18n.language)
-      : citiesQuery.isLoading
-        ? t("city.loading")
-        : t("city.selectPlaceholder");
+  const selectedLabel = selectedCity
+    ? isAuth
+      ? cityAuthLabel(selectedCity)
+      : cityLabel(selectedCity, i18n.language)
+    : citiesQuery.isLoading
+      ? t("city.loading")
+      : t("city.selectPlaceholder");
 
   const updateMenuPosition = () => {
     const el = triggerRef.current;
@@ -201,7 +204,7 @@ export function CityDropdown({
           aria-describedby={ariaDescribedBy}
           aria-invalid={invalid || undefined}
         >
-          <span className={`truncate ${!selectedCity && !isNotListed ? "text-text-muted" : ""}`}>{selectedLabel}</span>
+          <span className={`truncate ${!selectedCity ? "text-text-muted" : ""}`}>{selectedLabel}</span>
         </button>
 
         <motion.span
@@ -249,54 +252,18 @@ export function CityDropdown({
                 top: menuStyle.top,
                 left: menuStyle.left,
                 width: menuStyle.width,
-                maxHeight: `min(${(cities.length + (showNotListedOption ? 1 : 0)) * 2.85 + 0.75}rem, calc(100dvh - ${menuStyle.top + 12}px))`,
+                maxHeight: `min(${cities.length * 2.85 + 0.75}rem, calc(100dvh - ${menuStyle.top + 12}px))`,
               }}
             >
-              {showNotListedOption ? (
-                <>
-                  <motion.li
-                    role="presentation"
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0, duration: 0.2, ease: easeOutExpo }}
-                  >
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={isNotListed}
-                      className={`group flex w-full items-center gap-2.5 px-3 py-2.5 text-start text-sm transition-colors duration-150 ${
-                        isNotListed
-                          ? "bg-amber-500/12 font-semibold text-amber-700 dark:text-amber-400"
-                          : "font-medium text-text-main hover:bg-amber-500/8"
-                      }`}
-                      onClick={() => pick(CITY_NOT_LISTED)}
-                    >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 ${
-                          isNotListed
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                            : "bg-bg-secondary text-text-muted group-hover:bg-amber-500/10 group-hover:text-amber-600"
-                        }`}
-                      >
-                        <HelpCircle className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">{t("city.notListed")}</span>
-                      {isNotListed ? <Check className="h-4 w-4 shrink-0 text-amber-600" aria-hidden /> : null}
-                    </button>
-                  </motion.li>
-                  <li role="separator" className="my-1 border-t border-border/60" />
-                </>
-              ) : null}
               {cities.map((city: CityRow, index) => {
                 const active = String(city.id) === value;
-                const staggerIndex = showNotListedOption ? index + 1 : index;
                 return (
                   <motion.li
                     key={city.id}
                     role="presentation"
                     initial={{ opacity: 0, x: -12 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: staggerIndex * 0.035, duration: 0.2, ease: easeOutExpo }}
+                    transition={{ delay: index * 0.035, duration: 0.2, ease: easeOutExpo }}
                   >
                     <button
                       type="button"

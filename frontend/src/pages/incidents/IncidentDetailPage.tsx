@@ -1,26 +1,29 @@
 import { useMemo, useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Ban, Building2, CheckCircle2, Clock3, ListChecks, MessageSquare } from "lucide-react";
-import { IncidentAttachments, IncidentSlaPanel, PriorityResponseEstimate, type IncidentSla } from "../../components/incidents";
+import { ArrowLeft, Ban, Building2, CheckCircle2, Clock3, ListChecks } from "lucide-react";
+import {
+  IncidentActivitySection,
+  IncidentAttachments,
+  IncidentSlaPanel,
+  PriorityResponseEstimate,
+  type IncidentSla,
+} from "../../components/incidents";
 import { canUploadIncidentAttachments } from "../../utils/incidentAccess";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import {
   useApproveIncident,
   useCancelIncident,
   useIncidentDetail,
-  usePostComment,
   useUpdateIncidentPriority,
   useUpdateIncidentStatus,
-  type IncidentDetailResponse,
 } from "../../api/hooks/useIncidents";
 import { departmentLabel, useServiceDepartments } from "../../api/hooks/useDepartments";
 import { useIncidentRealtime } from "../../hooks/useIncidentRealtime";
-import { TimelineView, type TimelineItem } from "../../components/common/TimelineView";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { PriorityIcon } from "../../components/common/PriorityIcon";
 import { Button, MapBlock } from "../../components/ui";
+import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
 import {
   alertSuccess,
@@ -29,6 +32,7 @@ import {
   linkBack,
   mutedText,
   pageTitleLg,
+  incidentTitlePage,
   sectionIconPrimary,
   sectionTitle,
   select,
@@ -38,44 +42,7 @@ import {
 import { statusOptionsForTechnician } from "../../utils/incidentStatus";
 import { incidentStatusLabel } from "../../utils/incidentStatusLabel";
 import { incidentPriorityLabel } from "../../utils/incidentPriorityLabel";
-
-type AiAnalysisShape = {
-  confidenceScore: number | null;
-  predictedCategory?: { name: string } | null;
-};
-
-function normalizeTimeline(detail: IncidentDetailResponse): TimelineItem[] {
-  const base = detail.timeline.map((item) => ({
-    ...item,
-    at: typeof item.at === "string" ? item.at : new Date(item.at as unknown as Date).toISOString(),
-  })) as TimelineItem[];
-
-  const inc = detail.incident as Record<string, unknown> & {
-    createdAt?: string;
-    priority?: string;
-    aiAnalysis?: AiAnalysisShape | null;
-  };
-  const ai = inc.aiAnalysis;
-  if (ai?.predictedCategory?.name) {
-    const at =
-      typeof inc.createdAt === "string"
-        ? inc.createdAt
-        : new Date(inc.createdAt as unknown as Date).toISOString();
-    base.unshift({
-      type: "AI",
-      at,
-      payload: {
-        categoryName: ai.predictedCategory.name,
-        confidenceScore: ai.confidenceScore,
-        suggestedPriority: String(inc.priority ?? ""),
-      },
-    });
-  }
-
-  return base.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
-}
-
-type CommentForm = { text: string };
+import { buildActivityHighlights } from "../../utils/incidentActivity";
 
 function statusTone(status: string): string {
   if (status === "NEW") return "border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300";
@@ -113,14 +80,12 @@ function IncidentDetailInner({
   const userId = useAppSelector((s) => s.auth.user?.id);
   const { data, isLoading, isError } = useIncidentDetail(incidentId);
   useIncidentRealtime(incidentId);
-  const postComment = usePostComment(incidentId);
   const updateStatus = useUpdateIncidentStatus(incidentId);
   const approveIncident = useApproveIncident(incidentId);
   const updatePriority = useUpdateIncidentPriority(incidentId);
   const cancelIncident = useCancelIncident(incidentId);
-  const { register, handleSubmit, reset, formState } = useForm<CommentForm>({ defaultValues: { text: "" } });
   const [status, setStatus] = useState<string>("");
-  const [resolutionSummary, setResolutionSummary] = useState("");
+  const [testResolutionDays, setTestResolutionDays] = useState<number | "">("");
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [approveDeptId, setApproveDeptId] = useState<string>("");
@@ -136,12 +101,10 @@ function IncidentDetailInner({
     }
   }, [data?.incident]);
 
-  const timelineItems = useMemo(() => (data ? normalizeTimeline(data) : []), [data]);
-
-  const onComment = handleSubmit(async (values) => {
-    await postComment.mutateAsync(values.text);
-    reset();
-  });
+  const activityItems = useMemo(
+    () => (data ? buildActivityHighlights(data, t, 5) : []),
+    [data, t]
+  );
 
   if (isLoading) return <p className={mutedText}>{t("incidentDetail.loading")}</p>;
   if (isError || !data) {
@@ -182,7 +145,15 @@ function IncidentDetailInner({
       (role === "EMPLOYEE" &&
         inc.creator.id === userId &&
         String(inc.status) === "NEW"));
-  const needsResolutionNote = status === "CLOSED" || status === "RESOLVED" || status === "COMPLETED";
+  const slaTestMode = Boolean(data?.slaTestMode);
+  const needsCloseTiming =
+    status === "CLOSED" ||
+    status === "RESOLVED" ||
+    status === "COMPLETED" ||
+    status === "CLOSED_WITHOUT_SOLUTION";
+  const showTestResolutionFields = slaTestMode && canChangeStatus;
+  const testTimingMissing =
+    showTestResolutionFields && needsCloseTiming && testResolutionDays === "";
   const canUploadAttachments =
     Boolean(userId && role) &&
     canUploadIncidentAttachments(role!, userId!, {
@@ -207,7 +178,7 @@ function IncidentDetailInner({
           <ArrowLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden />
           {t("incidentDetail.back")}
         </Link>
-        <h1 className={`mt-2 ${pageTitleLg}`}>{inc.title}</h1>
+        <h1 className={`mt-2 ${pageTitleLg} ${incidentTitlePage}`}>{String(inc.title ?? "—")}</h1>
         <div className={`mt-2 flex flex-wrap items-center gap-3 ${bodyText}`}>
           <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(String(inc.status))}`}>
             <StatusBadge status={String(inc.status)} />
@@ -295,6 +266,15 @@ function IncidentDetailInner({
               <p className="text-text-main">
                 <span className="font-medium">{t("incidentDetail.createdAt")}:</span>{" "}
                 {new Date(String((inc as { createdAt?: string }).createdAt ?? new Date().toISOString())).toLocaleString()}
+              </p>
+              <p className="text-text-main">
+                <span className="font-medium">{t("incidentDetail.endedAt")}:</span>{" "}
+                {(() => {
+                  const ended =
+                    (inc as { endTime?: string | null }).endTime ??
+                    (inc as { resolvedAt?: string | null }).resolvedAt;
+                  return ended ? new Date(String(ended)).toLocaleString() : "—";
+                })()}
               </p>
             </div>
           </section>
@@ -493,17 +473,61 @@ function IncidentDetailInner({
                 ))}
               </select>
             </div>
-            {needsResolutionNote ? (
-              <div>
-                <Label htmlFor="resolution-summary">{t("incidentDetail.resolutionSummaryLabel")}</Label>
-                <textarea
-                  id="resolution-summary"
-                  rows={4}
-                  className={textarea}
-                  value={resolutionSummary}
-                  onChange={(e) => setResolutionSummary(e.target.value)}
-                  placeholder={t("incidentDetail.resolutionSummaryPlaceholder")}
-                />
+            {showTestResolutionFields ? (
+              <div className="rounded-2xl border border-amber-400/40 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-950/25">
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  {t("incidentDetail.testModeBanner")}
+                </p>
+                <p className={`mt-1 text-xs ${mutedText}`}>{t("incidentDetail.testModeLead")}</p>
+                {!needsCloseTiming ? (
+                  <p className={`mt-2 text-xs font-medium text-amber-800 dark:text-amber-200`}>
+                    {t("incidentDetail.testModePickClose")}
+                  </p>
+                ) : null}
+                <div className={`mt-3 ${needsCloseTiming ? "" : "opacity-60"}`}>
+                  <Label htmlFor="test-resolution-days">{t("incidentDetail.testResolutionDays")}</Label>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {[1, 2, 3, 4, 5, 6].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        disabled={!needsCloseTiming}
+                        className={`rounded-lg border px-3 py-1.5 text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
+                          testResolutionDays === d
+                            ? "border-amber-500 bg-amber-500 text-white"
+                            : "border-border bg-surface text-text-main hover:border-amber-400"
+                        }`}
+                        onClick={() => setTestResolutionDays(d)}
+                      >
+                        {t("incidentDetail.testDaysOption", { days: d })}
+                      </button>
+                    ))}
+                  </div>
+                  <Input
+                    id="test-resolution-days"
+                    type="number"
+                    min={1}
+                    max={30}
+                    className="mt-2 max-w-[10rem]"
+                    disabled={!needsCloseTiming}
+                    placeholder={t("incidentDetail.testDaysCustom")}
+                    value={testResolutionDays === "" ? "" : testResolutionDays}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === "") {
+                        setTestResolutionDays("");
+                        return;
+                      }
+                      const n = Number(raw);
+                      if (Number.isFinite(n) && n >= 1 && n <= 30) {
+                        setTestResolutionDays(Math.round(n));
+                      }
+                    }}
+                  />
+                </div>
+                {testTimingMissing ? (
+                  <p className={`mt-2 text-xs ${textError}`}>{t("incidentDetail.testModeRequired")}</p>
+                ) : null}
               </div>
             ) : null}
             <Button
@@ -512,15 +536,21 @@ function IncidentDetailInner({
                 updateStatus.isPending ||
                 !status ||
                 status === String(inc.status) ||
-                (needsResolutionNote && resolutionSummary.trim().length < 10)
+                testTimingMissing
               }
               onClick={async () => {
-                await updateStatus.mutateAsync({
+                const payload: {
+                  status: string;
+                  testResolutionDays?: number;
+                } = {
                   status,
-                  resolutionSummary: needsResolutionNote ? resolutionSummary.trim() : undefined,
-                });
+                };
+                if (slaTestMode && needsCloseTiming && typeof testResolutionDays === "number") {
+                  payload.testResolutionDays = testResolutionDays;
+                }
+                await updateStatus.mutateAsync(payload);
                 setStatus("");
-                setResolutionSummary("");
+                setTestResolutionDays("");
               }}
             >
               {updateStatus.isPending ? t("incidentDetail.saving") : t("incidentDetail.saveStatus")}
@@ -530,31 +560,7 @@ function IncidentDetailInner({
         </section>
       ) : null}
 
-      <section className={cardPadding}>
-        <h2 className={sectionTitle}>{t("incidentDetail.activity")}</h2>
-        <div className="mt-4">
-          <TimelineView items={timelineItems} />
-        </div>
-      </section>
-
-      <section className={cardPadding}>
-        <h2 className={`flex items-center gap-2 ${sectionTitle}`}>
-          <MessageSquare className={sectionIconPrimary} aria-hidden />
-          {t("incidentDetail.addComment")}
-        </h2>
-        <form className="mt-3 space-y-3" onSubmit={onComment}>
-          <textarea
-            rows={3}
-            className={textarea}
-            placeholder={t("incidentDetail.commentPlaceholder")}
-            aria-label={t("incidentDetail.commentLabel")}
-            {...register("text", { required: true })}
-          />
-          <Button type="submit" disabled={formState.isSubmitting || postComment.isPending}>
-            {postComment.isPending ? t("incidentDetail.posting") : t("incidentDetail.post")}
-          </Button>
-        </form>
-      </section>
+      <IncidentActivitySection items={activityItems} />
     </div>
   );
 }

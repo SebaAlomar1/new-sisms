@@ -6,6 +6,7 @@ export type SlaPolicy = {
   highPriorityDays: number;
   mediumPriorityDays: number;
   lowPriorityDays: number;
+  testModeEnabled: boolean;
   updatedAt: string;
 };
 
@@ -48,11 +49,16 @@ export function useSlaPolicy(cityId: number | null) {
   });
 }
 
-export function useSlaCityStats(cityId: number | null) {
+export function useSlaCityStats(cityId: number | null, serviceDepartmentId?: number | null) {
   return useQuery({
-    queryKey: ["slaStats", cityId],
+    queryKey: ["slaStats", cityId, serviceDepartmentId ?? "all"],
     queryFn: async () => {
-      const { data } = await api.get<SlaCityStats>("/api/system/sla-stats", { params: { cityId } });
+      const { data } = await api.get<SlaCityStats>("/api/system/sla-stats", {
+        params: {
+          cityId,
+          ...(serviceDepartmentId != null ? { serviceDepartmentId } : {}),
+        },
+      });
       return data;
     },
     enabled: cityId != null,
@@ -73,6 +79,7 @@ export function useUpdateSlaPolicy(cityId: number | null) {
       void qc.invalidateQueries({ queryKey: ["slaPolicy", cityId] });
       void qc.invalidateQueries({ queryKey: ["slaStats", cityId] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["incident"] });
     },
   });
 }

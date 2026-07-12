@@ -561,9 +561,13 @@
 
 .kb-center__article-title {
   margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.45;
+  text-align: start;
   color: var(--text-main);
 }
 

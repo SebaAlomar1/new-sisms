@@ -3,8 +3,10 @@ import { api } from "../axios";
 
 export type IncidentsListFilters = {
   status?: string;
+  statusGroup?: "resolved" | "pending" | "open";
   priority?: string;
   categoryId?: number;
+  serviceDepartmentId?: number;
   sort?: "newest" | "oldest" | "priority";
   cityId?: number;
 };
@@ -114,6 +116,8 @@ export type IncidentDetailResponse = {
     similarity: "department" | "category" | "priority";
     performance: "better" | "worse" | "on_track" | null;
   } | null;
+  /** When true, technician may set a synthetic resolution duration on close. */
+  slaTestMode?: boolean;
 };
 
 export function useCreateIncident() {
@@ -153,7 +157,12 @@ export function usePostComment(incidentId: number) {
 export function useUpdateIncidentStatus(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { status: string; resolutionSummary?: string }) => {
+    mutationFn: async (payload: {
+      status: string;
+      resolutionSummary?: string;
+      testResolutionDays?: number;
+      testClosedAt?: string;
+    }) => {
       const { data } = await api.patch(`/api/incidents/${id}/status`, payload);
       return data;
     },

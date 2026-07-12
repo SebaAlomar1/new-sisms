@@ -269,6 +269,9 @@ export {
   premiumTableRow,
   premiumPageTitle,
   premiumTitleLink,
+  incidentTitleLink,
+  incidentTitleQueue,
+  incidentTitlePage,
   premiumColClass,
   PREMIUM_COL_CLASS,
 } from "./table-classes";

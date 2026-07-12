@@ -37,12 +37,24 @@ export function TextReveal({
     );
   }
 
-  const words = text.split(/\s+/);
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    return (
+      <motion.div
+        className={className}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay, ease: easeOutExpo }}
+      >
+        <Tag className="m-0 break-words">{text}</Tag>
+      </motion.div>
+    );
+  }
 
   return (
-    <Tag className={className} aria-label={text}>
+    <Tag className={`${className} break-words`.trim()} aria-label={text}>
       <motion.span
-        className="inline-flex flex-wrap justify-[inherit] gap-x-[0.28em]"
+        className="inline-flex max-w-full flex-wrap justify-[inherit] gap-x-[0.28em]"
         initial="hidden"
         animate="visible"
         variants={{
@@ -56,7 +68,7 @@ export function TextReveal({
         {words.map((word, i) => (
           <motion.span
             key={`${word}-${i}`}
-            className="inline-block"
+            className="inline-block max-w-full break-words"
             variants={{
               hidden: { opacity: 0, y: 10 },
               visible: {

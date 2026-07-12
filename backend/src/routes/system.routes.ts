@@ -16,6 +16,11 @@ const cityIdQuerySchema = z.object({
   cityId: z.coerce.number().int().positive(),
 });
 
+const slaStatsQuerySchema = z.object({
+  cityId: z.coerce.number().int().positive(),
+  serviceDepartmentId: z.coerce.number().int().positive().optional(),
+});
+
 const monthlyOverviewQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
   cityId: z.coerce.number().int().positive(),
@@ -46,6 +51,7 @@ const slaPolicySchema = z.object({
   highPriorityDays: z.coerce.number().int().min(1).max(365),
   mediumPriorityDays: z.coerce.number().int().min(1).max(365),
   lowPriorityDays: z.coerce.number().int().min(1).max(365),
+  testModeEnabled: z.boolean(),
 });
 
 export function createSystemRouter(
@@ -206,11 +212,11 @@ export function createSystemRouter(
     "/sla-stats",
     authMiddleware,
     requireRoles("ADMIN"),
-    validateQuery(cityIdQuerySchema),
+    validateQuery(slaStatsQuerySchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const { cityId } = req.validatedQuery as z.infer<typeof cityIdQuerySchema>;
-        const data = await dashboardService.getSlaCityStats(cityId);
+        const { cityId, serviceDepartmentId } = req.validatedQuery as z.infer<typeof slaStatsQuerySchema>;
+        const data = await dashboardService.getSlaCityStats(cityId, { serviceDepartmentId });
         res.json(data);
       } catch (e) {
         next(e);

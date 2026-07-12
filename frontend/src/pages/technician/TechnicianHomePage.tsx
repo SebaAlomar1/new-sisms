@@ -28,6 +28,7 @@ import {
   dashboardPageShell,
   dashboardQueueRow,
   dashboardSectionTitle,
+  incidentTitleQueue,
   mutedText,
 } from "../../theme/classes";
 import type { RoleDashboardSummary } from "../../types/dashboard";
@@ -112,26 +113,37 @@ export function TechnicianHomePage() {
       />
 
       <DashboardSectionMotion>
-        <DashboardKpiGrid loading={summary.isLoading} error={summary.isError ? summary.error : undefined} data={s} />
+        <DashboardKpiGrid
+          loading={summary.isLoading}
+          error={summary.isError ? summary.error : undefined}
+          data={s}
+          incidentsPath="/tech/incidents"
+        />
       </DashboardSectionMotion>
 
       <DashboardSectionMotion>
         <div className={dashboardMiniStatGrid}>
-          <article className={dashboardMiniStatCard}>
+          <Link to="/tech/incidents" className={`${dashboardMiniStatCard} block no-underline`}>
             <p className={dashboardMetricLabel}>{t("tech.totalReports")}</p>
             <p className={dashboardMetricValue}>{rows.length}</p>
-          </article>
-          <article className={`${dashboardMiniStatCard} border-warning/40 bg-warning/5`}>
+          </Link>
+          <Link
+            to="/tech/incidents?statusGroup=pending"
+            className={`${dashboardMiniStatCard} block border-warning/40 bg-warning/5 no-underline`}
+          >
             <p className={dashboardMetricLabel}>{t("tech.lateReports")}</p>
             <p className={`${dashboardMetricValue} text-warning`}>{lateCount}</p>
-          </article>
-          <article className={`${dashboardMiniStatCard} border-error/40 bg-error/5`}>
+          </Link>
+          <Link
+            to="/tech/incidents?priority=HIGH"
+            className={`${dashboardMiniStatCard} block border-error/40 bg-error/5 no-underline`}
+          >
             <p className={dashboardMetricLabel}>{t("tech.criticalReports")}</p>
             <p className={`${dashboardMetricValue} flex items-center gap-2 text-error`}>
               <AlertTriangle className={dashIconMd} aria-hidden />
               {criticalCount}
             </p>
-          </article>
+          </Link>
         </div>
       </DashboardSectionMotion>
 
@@ -197,8 +209,8 @@ export function TechnicianHomePage() {
             {filteredSorted.slice(0, 8).map((row) => (
               <Link key={row.id} to={`/tech/incidents/${row.id}`} className={dashboardQueueRow}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="min-w-0 text-base font-medium text-text-main">
-                    {row.title}
+                  <p className={incidentTitleQueue} title={row.title}>
+                    {row.title?.trim() ? row.title : "—"}
                   </p>
                   <div className="flex shrink-0 items-center gap-3">
                     <StatusBadge status={row.status} />

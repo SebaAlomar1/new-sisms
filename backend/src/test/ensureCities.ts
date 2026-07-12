@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { CITIES_SEED } from "../domain/cities.js";
+import { CITIES_SEED, normalizeCityNameForMatch } from "../domain/cities.js";
 import {
   dedupeCitiesByNormalizedName,
   isDisplayableCity,
@@ -47,13 +47,28 @@ export async function deactivateDuplicateCities(): Promise<number> {
   const displayable = active.filter(isDisplayableCity);
   const unique = dedupeCitiesByNormalizedName(displayable);
   const keepIds = new Set(unique.map((city) => city.id));
-  const duplicateIds = displayable.filter((city) => !keepIds.has(city.id)).map((city) => city.id);
-  if (duplicateIds.length === 0) return 0;
+  const duplicates = displayable.filter((city) => !keepIds.has(city.id));
+  if (duplicates.length === 0) return 0;
+
+  const keepByName = new Map(
+    unique.map((city) => [normalizeCityNameForMatch(city.nameAr), city.id] as const)
+  );
+
+  for (const dup of duplicates) {
+    const keepId = keepByName.get(normalizeCityNameForMatch(dup.nameAr));
+    if (keepId != null) {
+      await prisma.user.updateMany({
+        where: { cityId: dup.id },
+        data: { cityId: keepId },
+      });
+    }
+  }
+
   await prisma.city.updateMany({
-    where: { id: { in: duplicateIds } },
+    where: { id: { in: duplicates.map((city) => city.id) } },
     data: { isActive: false },
   });
-  return duplicateIds.length;
+  return duplicates.length;
 }
 
 /** Idempotent upsert of governorates / cities. */

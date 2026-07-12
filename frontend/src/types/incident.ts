@@ -15,9 +15,16 @@ export type IncidentListItem = Record<string, unknown> & {
   status: string;
   priority: string;
   createdAt: string;
+  endTime?: string | null;
   resolvedAt?: string | null;
   category?: IncidentCategoryRef;
   serviceDepartment?: IncidentDepartmentRef | null;
   technician?: IncidentUserRef | null;
   creator?: IncidentUserRef | null;
 };
+
+/** Prefer endTime, then resolvedAt — when the incident was finished. */
+export function incidentEndAt(row: Pick<IncidentListItem, "endTime" | "resolvedAt">): string | null {
+  const value = row.endTime ?? row.resolvedAt;
+  return value ? String(value) : null;
+}

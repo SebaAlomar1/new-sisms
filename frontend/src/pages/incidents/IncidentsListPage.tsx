@@ -13,8 +13,9 @@ import { PriorityIcon } from "../../components/common/PriorityIcon";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { btnSecondary, premiumPageTitle, premiumTitleLink, textError } from "../../theme/classes";
-import type { IncidentListItem } from "../../types/incident";
+import { incidentEndAt, type IncidentListItem } from "../../types/incident";
 import { categoryLabel } from "../../utils/categoryLabel";
+import { isIncidentStatusGroup } from "../../utils/incidentStatusGroups";
 
 const INCIDENTS_PAGE_SIZE = 20;
 
@@ -35,12 +36,15 @@ function formatIncidentsError(e: unknown, t: TFunction): string {
 
 function parseToolbar(params: URLSearchParams): IncidentsTableToolbarState {
   const sort = params.get("sort");
-  const categoryRaw = params.get("categoryId");
+  const departmentRaw = params.get("serviceDepartmentId") ?? params.get("categoryId");
+  const statusGroupRaw = params.get("statusGroup");
+  const statusGroup = isIncidentStatusGroup(statusGroupRaw) ? statusGroupRaw : undefined;
   return {
     sort: sort === "oldest" || sort === "priority" ? sort : "newest",
-    status: params.get("status") || undefined,
+    status: statusGroup ? undefined : params.get("status") || undefined,
+    statusGroup,
     priority: params.get("priority") || undefined,
-    categoryId: categoryRaw ? Number(categoryRaw) : undefined,
+    serviceDepartmentId: departmentRaw ? Number(departmentRaw) : undefined,
   };
 }
 
@@ -48,12 +52,19 @@ function syncUrlParams(params: URLSearchParams, page: number, toolbar: Incidents
   params.set("page", String(page));
   params.set("sort", toolbar.sort ?? "newest");
   params.delete("search");
-  if (toolbar.status) params.set("status", toolbar.status);
-  else params.delete("status");
+  params.delete("categoryId");
+  if (toolbar.statusGroup) {
+    params.set("statusGroup", toolbar.statusGroup);
+    params.delete("status");
+  } else {
+    params.delete("statusGroup");
+    if (toolbar.status) params.set("status", toolbar.status);
+    else params.delete("status");
+  }
   if (toolbar.priority) params.set("priority", toolbar.priority);
   else params.delete("priority");
-  if (toolbar.categoryId) params.set("categoryId", String(toolbar.categoryId));
-  else params.delete("categoryId");
+  if (toolbar.serviceDepartmentId) params.set("serviceDepartmentId", String(toolbar.serviceDepartmentId));
+  else params.delete("serviceDepartmentId");
   params.delete("pageSize");
 }
 
@@ -67,7 +78,14 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
 
   useEffect(() => {
     setPage(1);
-  }, [toolbar.status, toolbar.priority, toolbar.categoryId, toolbar.sort]);
+  }, [toolbar.status, toolbar.statusGroup, toolbar.priority, toolbar.serviceDepartmentId, toolbar.sort]);
+
+  useEffect(() => {
+    setToolbar((prev) =>
+      prev.serviceDepartmentId != null ? { ...prev, serviceDepartmentId: undefined } : prev
+    );
+    setPage(1);
+  }, [cityId]);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -79,9 +97,10 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
     () => ({
       page,
       pageSize: INCIDENTS_PAGE_SIZE,
-      status: toolbar.status,
+      status: toolbar.statusGroup ? undefined : toolbar.status,
+      statusGroup: toolbar.statusGroup,
       priority: toolbar.priority,
-      categoryId: toolbar.categoryId,
+      serviceDepartmentId: toolbar.serviceDepartmentId,
       sort: toolbar.sort,
       ...(cityId != null && basePath !== "/tech" ? { cityId } : {}),
     }),
@@ -94,7 +113,6 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
   const totalPages = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
 
   const showAssignment = basePath === "/tech" || basePath === "/admin";
-  const showClosedCol = basePath === "/admin";
 
   const columns: Column<IncidentListItem>[] = [
     {
@@ -114,7 +132,7 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
           onClick={(e) => e.stopPropagation()}
           title={row.title}
         >
-          {row.title}
+          {row.title?.trim() ? row.title : "—"}
         </Link>
       ),
     },
@@ -152,21 +170,19 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
         <span className="tabular-nums">{new Date(row.createdAt).toLocaleString(i18n.language)}</span>
       ),
     },
-    ...(showClosedCol
-      ? [
-          {
-            key: "closedAt",
-            header: t("incidents.colClosed"),
-            hideOnMobile: true,
-            render: (row: IncidentListItem) =>
-              row.resolvedAt ? (
-                <span className="tabular-nums">{new Date(row.resolvedAt).toLocaleString(i18n.language)}</span>
-              ) : (
-                "—"
-              ),
-          } as Column<IncidentListItem>,
-        ]
-      : []),
+    {
+      key: "closedAt",
+      header: t("incidents.colEnded"),
+      hideOnMobile: true,
+      render: (row) => {
+        const ended = incidentEndAt(row);
+        return ended ? (
+          <span className="tabular-nums">{new Date(ended).toLocaleString(i18n.language)}</span>
+        ) : (
+          "—"
+        );
+      },
+    },
   ];
 
   const pagination = total > 0 ? (

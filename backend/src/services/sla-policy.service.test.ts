@@ -11,6 +11,7 @@ describe("SlaPolicyRepository", () => {
       mediumPriorityDays: 3,
       lowPriorityDays: 7,
       waitPeriodDays: 1,
+      testModeEnabled: false,
       updatedAt: new Date(),
     };
     expect(repo.daysForPriority(policy, "HIGH")).toBe(2);

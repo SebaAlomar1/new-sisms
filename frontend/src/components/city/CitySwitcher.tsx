@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { cityLabel, useCities } from "../../api/hooks/useCities";
 import { useAppDispatch, useAppSelector } from "../../hooks/useAppSelector";
-import { setSelectedCity } from "../../store/citySlice";
+import { clearSelectedCity, setSelectedCity } from "../../store/citySlice";
 import { canAddCityForUser } from "../../utils/cityDisplayMode";
 import { AddCityButton } from "./AddCityButton";
 import { CityDropdown } from "./CityDropdown";
@@ -27,6 +27,10 @@ export function CitySwitcher({
   const citiesQuery = useCities();
 
   const onChange = (value: string) => {
+    if (!value.trim()) {
+      dispatch(clearSelectedCity());
+      return;
+    }
     const id = Number(value);
     if (Number.isFinite(id) && id > 0) {
       dispatch(setSelectedCity(id));

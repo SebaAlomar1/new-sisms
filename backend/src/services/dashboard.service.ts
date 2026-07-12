@@ -81,9 +81,17 @@ export class DashboardService {
     return this.analytics.incidentsMonthlyOverview(year, cityIncidentScope(cityId));
   }
 
-  async getSlaCityStats(cityId: number): Promise<SlaCityStats> {
+  async getSlaCityStats(
+    cityId: number,
+    options?: { serviceDepartmentId?: number }
+  ): Promise<SlaCityStats> {
+    const serviceDepartmentId = options?.serviceDepartmentId;
     const policy = await this.slaPolicy.getPolicy(cityId);
-    const resolution = await this.analytics.resolutionStats(cityIncidentScope(cityId));
+    const scope: Prisma.IncidentWhereInput = {
+      ...cityIncidentScope(cityId),
+      ...(serviceDepartmentId != null ? { serviceDepartmentId } : {}),
+    };
+    const resolution = await this.analytics.resolutionStats(scope);
     const priorities: IncidentPriority[] = ["HIGH", "MEDIUM", "LOW"];
     const slidingWindowByPriority = await Promise.all(
       priorities.map(async (priority) => {
@@ -96,6 +104,7 @@ export class DashboardService {
         const similar = await this.analytics.similarResolutionStats({
           cityId,
           priority,
+          serviceDepartmentId: serviceDepartmentId ?? null,
           windowSize: SIMILAR_RESOLUTION_WINDOW,
         });
         return {
@@ -112,6 +121,7 @@ export class DashboardService {
     const slidingWindowTrend = await this.analytics.slidingWindowTrend(cityId, {
       take: 20,
       windowSize: SIMILAR_RESOLUTION_WINDOW,
+      serviceDepartmentId,
     });
 
     return {

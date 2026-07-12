@@ -2403,8 +2403,18 @@ button.kb-suggestions-item:hover {
 }
 
 .kb-suggestions-title {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.4;
+  text-align: start;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .kb-suggestions-category {

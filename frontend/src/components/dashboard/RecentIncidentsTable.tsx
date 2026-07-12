@@ -22,6 +22,7 @@ type IncidentRow = {
   status: string;
   createdAt: string;
   resolvedAt?: string | null;
+  endTime?: string | null;
   category?: { name: string };
 };
 
@@ -115,13 +116,13 @@ export function RecentIncidentsTable({
               ) : (
                 rows.map((row) => (
                   <tr key={row.id} className={premiumTableRow}>
-                    <td className={premiumTableCell}>
+                    <td className={`${premiumTableCell} incidents-table__col-title`}>
                       <Link
                         to={`${basePath}/incidents/${row.id}`}
-                        className="font-semibold text-primary hover:underline"
+                        className="incidents-table__title-link"
                         title={row.title}
                       >
-                        {row.title}
+                        {row.title?.trim() ? row.title : "—"}
                       </Link>
                     </td>
                     <td className={premiumTableCell}>
@@ -131,7 +132,7 @@ export function RecentIncidentsTable({
                       {formatDateTime(row.createdAt, i18n.language)}
                     </td>
                     <td className={`${premiumTableCell} hidden tabular-nums md:table-cell`}>
-                      {formatDateTime(row.resolvedAt, i18n.language)}
+                      {formatDateTime(row.endTime ?? row.resolvedAt, i18n.language)}
                     </td>
                     <td className={premiumTableCell}>
                       <StatusBadge status={row.status} variant="dot" />

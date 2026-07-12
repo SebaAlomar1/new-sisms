@@ -27,9 +27,9 @@ export function PageHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
           {revealTitle ? (
-            <TextReveal text={title} as="h1" className={titleCls} />
+            <TextReveal text={title} as="h1" className={titleCls} mode="lines" />
           ) : (
-            <h1 className={titleCls}>{title}</h1>
+            <h1 className={`${titleCls} break-words`}>{title}</h1>
           )}
           {lead ? (
             <FadeIn delay={0.08}>

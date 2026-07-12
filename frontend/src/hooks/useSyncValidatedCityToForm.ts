@@ -7,7 +7,6 @@ import type {
   PathValue,
 } from "react-hook-form";
 import { useCities } from "../api/hooks/useCities";
-import { isCityNotListed } from "../constants/city";
 import { useAppDispatch, useAppSelector } from "./useAppSelector";
 import { clearSelectedCity } from "../store/citySlice";
 
@@ -42,7 +41,7 @@ export function useSyncValidatedCityToForm<T extends FieldValues>(
       return;
     }
 
-    if (current && !isCityNotListed(current) && !cities.some((c) => String(c.id) === current)) {
+    if (current && !cities.some((c) => String(c.id) === current)) {
       setValue(fieldName, "" as PathValue<T, Path<T>>, { shouldValidate: false });
     }
   }, [citiesQuery.isLoading, cities, storedCityId, dispatch, setValue, getValues, fieldName]);

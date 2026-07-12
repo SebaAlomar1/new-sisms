@@ -50,6 +50,7 @@ export function filterCitiesForAuthPicker(cities: CityRow[]): CityRow[] {
   const filtered = cities.filter((city) => {
     const name = city.nameAr.trim();
     if (name.length < 2) return false;
+    if (name === "مدينة تجريبية") return false;
     if (!/^[\u0621-\u064A\s\-]+$/u.test(name)) return false;
     if (/\d{4,}/.test(name) || /^(test city|approved city)/i.test(city.nameEn.trim())) return false;
     if (city.code.startsWith("TEST_")) return false;

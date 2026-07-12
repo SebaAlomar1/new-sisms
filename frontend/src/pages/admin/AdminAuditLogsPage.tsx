@@ -5,7 +5,7 @@ import { useAuditLogsPaged } from "../../api/hooks/useAuditLogs";
 import { departmentLabel } from "../../api/hooks/useDepartments";
 import { DataTable, type Column } from "../../components/common/DataTable";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { btnLink, btnSecondary, textError, typeSmall } from "../../theme/classes";
+import { btnSecondary, incidentTitleLink, textError, typeSmall } from "../../theme/classes";
 import type { AuditLogRow } from "../../api/hooks/useAuditLogs";
 
 export function AdminAuditLogsPage() {
@@ -29,8 +29,12 @@ export function AdminAuditLogsPage() {
       key: "incident",
       header: t("audit.colIncident"),
       render: (row) => (
-        <Link className={btnLink} to={`/admin/incidents/${row.incident.id}`}>
-          {row.incident.title}
+        <Link
+          className={incidentTitleLink}
+          to={`/admin/incidents/${row.incident.id}`}
+          title={row.incident.title}
+        >
+          {row.incident.title?.trim() ? row.incident.title : "—"}
         </Link>
       ),
     },

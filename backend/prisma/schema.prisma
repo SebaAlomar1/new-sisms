@@ -264,6 +264,8 @@ model SlaPolicy {
   mediumPriorityDays Int      @default(3) @map("medium_priority_days")
   lowPriorityDays    Int      @default(7) @map("low_priority_days")
   waitPeriodDays     Int      @default(1) @map("wait_period_days")
+  /** When true, technicians may set a synthetic resolution duration on close (dev/demo only). */
+  testModeEnabled    Boolean  @default(false) @map("test_mode_enabled")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   city City @relation(fields: [cityId], references: [id], onDelete: Cascade)

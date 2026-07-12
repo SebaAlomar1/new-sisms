@@ -1,11 +1,18 @@
 import type { IncidentPriority, IncidentStatus, Prisma, Role } from "@prisma/client";
 import { adminIncidentWhere, technicianIncidentWhere } from "../domain/incident-access.js";
+import {
+  statusesForGroup,
+  type IncidentStatusGroup,
+} from "../domain/incident-status-groups.js";
 import { prisma } from "../lib/prisma.js";
 
 export interface IncidentListFilters {
   status?: IncidentStatus;
+  /** When set, filters to a dashboard KPI status group (overrides single status). */
+  statusGroup?: IncidentStatusGroup;
   priority?: IncidentPriority;
   categoryId?: number;
+  serviceDepartmentId?: number;
   search?: string;
   sort?: "newest" | "oldest" | "priority";
   cityId?: number;
@@ -48,12 +55,19 @@ function mergeWhere(
   filters: IncidentListFilters
 ): Prisma.IncidentWhereInput {
   const searchWhere = buildSearchWhere(filters.search);
+  const statusFilter =
+    filters.statusGroup != null
+      ? { status: { in: statusesForGroup(filters.statusGroup) } }
+      : filters.status
+        ? { status: filters.status }
+        : {};
   return {
     ...base,
     ...(filters.cityId != null ? { cityId: filters.cityId } : {}),
-    ...(filters.status ? { status: filters.status } : {}),
+    ...statusFilter,
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.serviceDepartmentId ? { serviceDepartmentId: filters.serviceDepartmentId } : {}),
     ...(searchWhere ?? {}),
   };
 }

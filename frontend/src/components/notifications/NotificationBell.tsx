@@ -9,7 +9,7 @@ import { useAppSelector } from "../../hooks/useAppSelector";
 import { homePathForUser, incidentPathForUser } from "../../utils/authPaths";
 import { isNotificationDashboardPath } from "../../utils/notificationScope";
 import { formatApiError } from "../../utils/formatApiError";
-import { iconBtn, mutedText, textError } from "../../theme/classes";
+import { iconBtn, incidentTitleLink, mutedText, textError } from "../../theme/classes";
 
 type NotificationRow = {
   id: number;
@@ -162,10 +162,11 @@ export function NotificationBell({ buttonClassName }: { buttonClassName?: string
                         {n.incident ? (
                           <Link
                             to={incidentPath(user, n.incident.id)}
-                            className="text-xs font-semibold text-primary hover:underline"
+                            className={`block max-w-full text-xs font-semibold ${incidentTitleLink}`}
                             onClick={close}
+                            title={n.incident.title}
                           >
-                            {n.incident.title}
+                            {n.incident.title?.trim() ? n.incident.title : "—"}
                           </Link>
                         ) : null}
                         <button

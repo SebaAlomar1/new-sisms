@@ -144,40 +144,90 @@
   font-size: calc(0.6875rem * 1.15);
 }
 
-.incidents-table__col-id { width: 5.5%; }
-.incidents-table__col-dept { width: 11%; }
-.incidents-table__col-title { width: 18%; }
-.incidents-table__col-assign { width: 11%; }
-.incidents-table__col-status { width: 11%; }
+.incidents-table__col-id { width: 5%; }
+.incidents-table__col-dept { width: 12%; }
+.incidents-table__col-title { width: 26%; min-width: 10rem; }
+.incidents-table__col-assign { width: 10%; }
+.incidents-table__col-status { width: 10%; }
 .incidents-table__col-priority { width: 8%; }
-.incidents-table__col-category { width: 11%; }
-.incidents-table__col-created { width: 12%; }
-.incidents-table__col-closed { width: 12%; }
-.incidents-table__col-actions { width: 4.5%; }
+.incidents-table__col-category { width: 10%; }
+.incidents-table__col-created { width: 11%; }
+.incidents-table__col-closed { width: 11%; }
+.incidents-table__col-actions { width: 4%; }
 
-.incidents-table__title-link {
-  display: inline-block;
+.incidents-table__cell.incidents-table__col-title,
+.incidents-table__head.incidents-table__col-title {
+  text-align: start;
+  max-width: 0; /* allow clamp/ellipsis inside fixed table layout */
+}
+
+.incidents-table__title-link,
+.incident-title {
+  display: -webkit-box;
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   font-weight: 600;
+  line-height: 1.45;
+  text-align: start;
   color: var(--primary);
   text-decoration: none;
   transition: color 0.2s ease;
 }
 
-.incidents-table__title-link:hover {
+a.incidents-table__title-link:hover,
+a.incident-title:hover {
   color: var(--primary-hover);
   text-decoration: underline;
 }
 
-.dark .incidents-table__title-link {
+.dark .incidents-table__title-link,
+.dark .incident-title {
   color: var(--palette-300);
 }
 
-.dark .incidents-table__title-link:hover {
+.dark a.incidents-table__title-link:hover,
+.dark a.incident-title:hover {
   color: var(--palette-200);
+}
+
+/* Queue / list rows (home dashboards) — readable Arabic titles */
+.incident-title--queue {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: start;
+  color: var(--text-main);
+}
+
+.dark .incident-title--queue {
+  color: var(--palette-100);
+}
+
+/* Page / detail headings */
+.incident-title--page {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: start;
+  line-height: 1.35;
 }
 
 .incidents-table-pagination {
@@ -239,6 +289,11 @@
   background: var(--table-row-alt);
 }
 
-.dark .incidents-mobile-card:nth-child(even) {
-  background: var(--table-row-alt);
+.incidents-mobile-card dd .incidents-table__title-link,
+.incidents-mobile-card .incidents-table__title-link {
+  display: block;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+  text-align: start;
 }

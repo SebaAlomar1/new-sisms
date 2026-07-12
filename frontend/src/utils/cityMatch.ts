@@ -1,5 +1,4 @@
 import type { CityRow } from "../api/hooks/useCities";
-import { isCityNotListed } from "../constants/city";
 
 export function normalizeCityNameForMatch(name: string): string {
   return name
@@ -31,13 +30,4 @@ export function findCityByRequestedName(
   const name = requestedName.trim();
   if (!name) return undefined;
   return cities.find((city) => cityNamesMatch(name, city));
-}
-
-export function resolveExistingCityFromForm(
-  cities: CityRow[],
-  cityId: string,
-  requestedCityName: string | undefined
-): CityRow | undefined {
-  if (!isCityNotListed(cityId)) return undefined;
-  return findCityByRequestedName(cities, requestedCityName ?? "");
 }

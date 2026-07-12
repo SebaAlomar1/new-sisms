@@ -24,8 +24,10 @@ const createIncidentSchema = z.object({
 
 const listQuerySchema = z.object({
   status: z.nativeEnum(IncidentStatus).optional(),
+  statusGroup: z.enum(["resolved", "pending", "open"]).optional(),
   priority: z.nativeEnum(IncidentPriority).optional(),
   categoryId: z.coerce.number().int().optional(),
+  serviceDepartmentId: z.coerce.number().int().positive().optional(),
   search: z.string().trim().min(1).optional(),
   sort: z.enum(["newest", "oldest", "priority"]).optional(),
   cityId: z.coerce.number().int().positive().optional(),
@@ -38,10 +40,18 @@ const recentQuerySchema = z.object({
   cityId: z.coerce.number().int().positive().optional(),
 });
 
-const statusSchema = z.object({
-  status: z.nativeEnum(IncidentStatus),
-  resolutionSummary: z.string().min(10).optional(),
-});
+const statusSchema = z
+  .object({
+    status: z.nativeEnum(IncidentStatus),
+    resolutionSummary: z.string().min(10).optional(),
+    /** Test Mode only: synthetic resolution duration in whole days (1–30). */
+    testResolutionDays: z.coerce.number().int().min(1).max(30).optional(),
+    /** Test Mode only: explicit close timestamp (ISO). Mutually exclusive with testResolutionDays. */
+    testClosedAt: z.string().min(1).optional(),
+  })
+  .refine((v) => !(v.testResolutionDays != null && v.testClosedAt != null), {
+    message: "Provide either testResolutionDays or testClosedAt, not both",
+  });
 
 const assignSchema = z.object({
   technicianId: z.string().uuid(),
@@ -105,8 +115,10 @@ export function createIncidentsRouter(
           const pageSize = query.pageSize ?? 20;
           const paged = await incidentService.listPageForUser(req.user!.sub, req.user!.role, {
             status: query.status,
+            statusGroup: query.statusGroup,
             priority: query.priority,
             categoryId: query.categoryId,
+            serviceDepartmentId: query.serviceDepartmentId,
             search: query.search,
             sort: query.sort,
             cityId: query.cityId,
@@ -196,7 +208,11 @@ export function createIncidentsRouter(
           req.user!.sub,
           req.user!.role,
           req.body.status,
-          { resolutionSummary: req.body.resolutionSummary }
+          {
+            resolutionSummary: req.body.resolutionSummary,
+            testResolutionDays: req.body.testResolutionDays,
+            testClosedAt: req.body.testClosedAt,
+          }
         );
         res.json(updated);
       } catch (e) {

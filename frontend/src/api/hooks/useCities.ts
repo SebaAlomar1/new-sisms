@@ -36,11 +36,3 @@ export function useCreateCity() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["cities"] }),
   });
 }
-
-export function useReportMissingCity() {
-  return useMutation({
-    mutationFn: async (payload: { requestedCityName: string }) => {
-      await api.post("/api/cities/missing-request", payload);
-    },
-  });
-}

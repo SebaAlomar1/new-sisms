@@ -8,6 +8,7 @@ import { StatCardSkeletonGrid } from "../ui/Skeleton";
 import { StaggerGrid, StaggerItem } from "../motion/StaggerGrid";
 import { textError, dashboardCardGrid } from "../../theme/classes";
 import { formatApiError } from "../../utils/formatApiError";
+import { STATUS_GROUP_PENDING, STATUS_GROUP_RESOLVED } from "../../utils/incidentStatusGroups";
 
 export type DashboardKpiData = {
   totalIncidents: number;
@@ -16,46 +17,31 @@ export type DashboardKpiData = {
   byStatus?: StatusCountRow[];
 };
 
-const RESOLVED_STATUSES = new Set([
-  "RESOLVED",
-  "COMPLETED",
-  "CLOSED",
-  "CLOSED_WITHOUT_SOLUTION",
-]);
-
-const PENDING_CRITICAL_STATUSES = new Set([
-  "NEW",
-  "PENDING_ROUTING",
-  "IN_PROGRESS",
-  "IN_EXECUTION",
-  "NEEDS_INFO",
-  "WAITING_PARTS",
-  "WAITING_OTHER_ENTITY",
-  "DELAYED",
-  "UNPROCESSABLE",
-]);
-
-function countByStatuses(rows: StatusCountRow[] | undefined, statuses: Set<string>) {
-  return (rows ?? []).reduce((sum, row) => (statuses.has(row.status) ? sum + row.count : sum), 0);
+function countByStatuses(rows: StatusCountRow[] | undefined, statuses: readonly string[]) {
+  const set = new Set(statuses);
+  return (rows ?? []).reduce((sum, row) => (set.has(row.status) ? sum + row.count : sum), 0);
 }
 
 export function DashboardKpiGrid({
   loading,
   error,
   data,
+  incidentsPath,
 }: {
   loading: boolean;
   error: unknown;
   data?: DashboardKpiData;
+  /** Base path for the role’s incidents list, e.g. `/admin/incidents`. */
+  incidentsPath: string;
 }) {
   const { t } = useTranslation();
 
   const resolved = useMemo(
-    () => countByStatuses(data?.byStatus, RESOLVED_STATUSES),
+    () => countByStatuses(data?.byStatus, STATUS_GROUP_RESOLVED),
     [data?.byStatus]
   );
   const pendingCritical = useMemo(
-    () => countByStatuses(data?.byStatus, PENDING_CRITICAL_STATUSES),
+    () => countByStatuses(data?.byStatus, STATUS_GROUP_PENDING),
     [data?.byStatus]
   );
 
@@ -73,6 +59,7 @@ export function DashboardKpiGrid({
     icon: LucideIcon;
     tone: "primary" | "success" | "warning";
     hint: string;
+    to: string;
   }[] = [
     {
       label: t("dashboard.totalIncidents"),
@@ -80,6 +67,7 @@ export function DashboardKpiGrid({
       icon: Layers,
       tone: "primary",
       hint: t("dashboard.totalIncidentsHint"),
+      to: incidentsPath,
     },
     {
       label: t("dashboard.resolvedTickets"),
@@ -87,6 +75,7 @@ export function DashboardKpiGrid({
       icon: CheckCircle2,
       tone: "success",
       hint: t("dashboard.resolvedTicketsHint"),
+      to: `${incidentsPath}?statusGroup=resolved`,
     },
     {
       label: t("dashboard.pendingCritical"),
@@ -94,6 +83,7 @@ export function DashboardKpiGrid({
       icon: AlertTriangle,
       tone: "warning",
       hint: t("dashboard.pendingCriticalHint"),
+      to: `${incidentsPath}?statusGroup=pending`,
     },
   ];
 
@@ -107,6 +97,7 @@ export function DashboardKpiGrid({
             icon={item.icon}
             tone={item.tone}
             hint={item.hint}
+            to={item.to}
           />
         </StaggerItem>
       ))}

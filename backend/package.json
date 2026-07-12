@@ -22,6 +22,7 @@
     "seed:demo-users": "tsx scripts/ensure-demo-users.ts",
     "seed:org": "tsx scripts/ensure-org-departments.ts",
     "cleanup:cities": "tsx scripts/cleanup-junk-cities.ts",
+    "cleanup:incidents": "tsx scripts/cleanup-all-incidents.ts",
     "worker:sla": "tsx src/worker/sla-worker.ts"
   },
   "dependencies": {

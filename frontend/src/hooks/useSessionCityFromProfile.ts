@@ -47,6 +47,7 @@ export function useSessionCityFromProfile() {
       if (profileCityValid) {
         dispatch(setSelectedCity(profileCityId!));
       } else if (selectedCityId != null) {
+        // Stale duplicate / deactivated id — clear so UI and queries stay consistent.
         dispatch(clearSelectedCity());
       }
 

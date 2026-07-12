@@ -33,6 +33,15 @@ export const premiumPageTitle = "incidents-page-title";
 
 export const premiumTitleLink = "incidents-table__title-link";
 
+/** Shared readable title for incident links outside the main incidents grid. */
+export const incidentTitleLink = "incident-title";
+
+/** Compact 2-line title for dashboard queue cards. */
+export const incidentTitleQueue = "incident-title--queue";
+
+/** Full page / detail heading for an incident title. */
+export const incidentTitlePage = "incident-title--page";
+
 export const PREMIUM_COL_CLASS: Record<string, string> = {
   department: "incidents-table__col-dept",
   id: "incidents-table__col-id",

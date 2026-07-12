@@ -9,7 +9,6 @@ import { DepartmentPerformanceChart } from "../../components/analytics/Departmen
 import { TechnicianWorkloadChart } from "../../components/analytics/TechnicianWorkloadChart";
 import { CityNameDisplay } from "../../components/city/CityNameDisplay";
 import { CitySwitcher } from "../../components/city/CitySwitcher";
-import { CityRequestsPanel } from "../../components/city/CityRequestsPanel";
 import { CityResolutionStatsPanel } from "../../components/dashboard/CityResolutionStatsPanel";
 import { DashboardKpiGrid } from "../../components/dashboard/DashboardKpiGrid";
 import { DashboardPageMotion, DashboardSectionMotion } from "../../components/dashboard/DashboardPageMotion";
@@ -41,18 +40,13 @@ export function AdminHomePage() {
         byStatus: d.byStatus ?? [],
       }
     : undefined;
+  const incidentsPath = isSystemAdmin ? "/admin/incidents" : "/employee/incidents";
 
   return (
     <DashboardPageMotion className={dashboardPageShell}>
       <p className="text-sm font-medium text-text-secondary lg:hidden">
         {t("admin.homeLead")}
       </p>
-
-      {isSystemAdmin ? (
-        <DashboardSectionMotion>
-          <CityRequestsPanel />
-        </DashboardSectionMotion>
-      ) : null}
 
       {cityId == null ? (
         <div className="space-y-4 rounded-xl border border-border/60 bg-bg-secondary/60 px-4 py-6 text-center">
@@ -83,6 +77,7 @@ export function AdminHomePage() {
               loading={dash.isLoading}
               error={dash.isError ? dash.error : undefined}
               data={kpiData}
+              incidentsPath={incidentsPath}
             />
           </DashboardSectionMotion>
 

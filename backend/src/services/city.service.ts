@@ -253,7 +253,7 @@ export class CityService {
       throw new AppError(400, "City Arabic name is required and must use Arabic letters only");
     }
 
-    const nameEn = (input.nameEn ?? input.name ?? nameAr).trim();
+    const nameEn = (input.nameEn ?? "").trim() || nameAr;
     if (!nameEn) {
       throw new AppError(400, "City English name is required");
     }

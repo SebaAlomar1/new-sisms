@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppSelector } from "./useAppSelector";
-import { adminZoneForUser } from "../utils/authPaths";
 import { isNotificationDashboardPath, shouldShowNotificationToast } from "../utils/notificationScope";
 import { useSocket } from "../socket/SocketProvider";
 import { playNotificationSound } from "../utils/notificationSound";
@@ -31,7 +30,6 @@ export function useRealtimeAlerts(enabled = true) {
   const qc = useQueryClient();
   const location = useLocation();
   const user = useAppSelector((s) => s.auth.user);
-  const isSystemAdmin = user ? adminZoneForUser(user) === "system" : false;
   const onDashboard = user ? isNotificationDashboardPath(location.pathname, user) : false;
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
 
@@ -50,10 +48,6 @@ export function useRealtimeAlerts(enabled = true) {
       void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
       void qc.invalidateQueries({ queryKey: ["slaPolicy"] });
       void qc.invalidateQueries({ queryKey: ["slaStats"] });
-    };
-
-    const invalidateCityRequests = () => {
-      void qc.invalidateQueries({ queryKey: ["cityRequests"] });
     };
 
     const pushToast = (payload: NotificationPayload) => {
@@ -84,14 +78,8 @@ export function useRealtimeAlerts(enabled = true) {
       if (onDashboard) invalidateDashboard();
     };
 
-    const onCityRequest = () => {
-      invalidateCityRequests();
-      playNotificationSound();
-    };
-
     const onCitiesUpdated = () => {
       void qc.invalidateQueries({ queryKey: ["cities"] });
-      if (isSystemAdmin) invalidateCityRequests();
     };
 
     socket.on("notification:new", onNotification);
@@ -99,20 +87,13 @@ export function useRealtimeAlerts(enabled = true) {
     socket.on("incident:updated", onIncidentUpdated);
     socket.on("cities:updated", onCitiesUpdated);
 
-    if (isSystemAdmin) {
-      socket.on("city-request:new", onCityRequest);
-      socket.on("city-request:resolved", onCityRequest);
-    }
-
     return () => {
       socket.off("notification:new", onNotification);
       socket.off("incident:created", onIncidentCreated);
       socket.off("incident:updated", onIncidentUpdated);
       socket.off("cities:updated", onCitiesUpdated);
-      socket.off("city-request:new", onCityRequest);
-      socket.off("city-request:resolved", onCityRequest);
     };
-  }, [socket, connected, enabled, isSystemAdmin, onDashboard, location.pathname, user, qc]);
+  }, [socket, connected, enabled, onDashboard, location.pathname, user, qc]);
 
   return { toasts, dismissToast };
 }

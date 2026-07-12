@@ -15,9 +15,7 @@ export function RegisterCitizenPage() {
     watch,
     error,
     cityValidationActive,
-    existingCityNotice,
     onSubmit,
-    requestedCityReg,
     onCityChange,
   } = useCitizenRegistrationSubmit(t, i18n.language);
 
@@ -77,9 +75,7 @@ export function RegisterCitizenPage() {
           hint={t("city.loginHint")}
           cityId={cityId}
           showValidation={cityValidationActive}
-          existingCityNotice={existingCityNotice}
           onCityChange={onCityChange}
-          requestedCityRegister={requestedCityReg}
         />
 
         {error ? <p className="portal-alert portal-alert--error">{error}</p> : null}
