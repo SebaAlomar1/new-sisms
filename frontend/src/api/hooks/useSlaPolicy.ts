@@ -9,10 +9,32 @@ export type SlaPolicy = {
   updatedAt: string;
 };
 
+export type PriorityExpectedResolution = {
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  slaDays: number;
+  expectedDays: number | null;
+  sampleCount: number;
+  windowSize: number;
+  similarity: "department" | "category" | "priority";
+  performance: "better" | "worse" | "on_track" | null;
+};
+
 export type SlaCityStats = {
   cityId: number;
   averageResolutionDays: number | null;
   resolutionCount: number;
+  officialSlaDays?: {
+    highPriorityDays: number;
+    mediumPriorityDays: number;
+    lowPriorityDays: number;
+  };
+  slidingWindowByPriority?: PriorityExpectedResolution[];
+  slidingWindowTrend?: {
+    at: string;
+    expectedDays: number;
+    sampleCount: number;
+    priority: "HIGH" | "MEDIUM" | "LOW";
+  }[];
 };
 
 export function useSlaPolicy(cityId: number | null) {
@@ -50,6 +72,7 @@ export function useUpdateSlaPolicy(cityId: number | null) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["slaPolicy", cityId] });
       void qc.invalidateQueries({ queryKey: ["slaStats", cityId] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

@@ -244,7 +244,7 @@ export class CityService {
     }
   }
 
-  async createCity(input: { nameAr: string; nameEn?: string; code?: string; name?: string }) {
+  async createCity(input: { nameAr?: string; nameEn?: string; code?: string; name?: string }) {
     const rawAr = (input.nameAr ?? input.name ?? "").trim();
     let nameAr: string;
     try {
@@ -261,7 +261,7 @@ export class CityService {
       throw new AppError(400, "City name is not allowed");
     }
 
-    let code = resolveCityCode(nameAr, nameEn, input.code);
+    const code = resolveCityCode(nameAr, nameEn, input.code);
 
     const existingCode = await this.cities.findByCode(code);
     if (existingCode) {

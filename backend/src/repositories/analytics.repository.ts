@@ -1,8 +1,28 @@
 import type { IncidentPriority, Prisma } from "@prisma/client";
-import { resolutionAverageWhere } from "../domain/incident-analytics.js";
+import {
+  SIMILAR_RESOLUTION_WINDOW,
+  averageDaysFromRows,
+  durationDaysFromRow,
+  resolutionAverageWhere,
+  similarResolutionWhere,
+  slidingWindowSeries,
+  type SimilarityBasis,
+} from "../domain/incident-analytics.js";
 import { prisma } from "../lib/prisma.js";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+export type SimilarResolutionStats = {
+  expectedDays: number | null;
+  sampleCount: number;
+  windowSize: number;
+  similarity: SimilarityBasis;
+};
+
+export type SlidingWindowPoint = {
+  at: string;
+  expectedDays: number;
+  sampleCount: number;
+  priority: IncidentPriority;
+};
 
 export class AnalyticsRepository {
   async countIncidents(where?: Prisma.IncidentWhereInput): Promise<number> {
@@ -28,14 +48,7 @@ export class AnalyticsRepository {
       where: resolutionAverageWhere(where ?? {}),
       select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
     });
-    if (rows.length === 0) return null;
-    const totalMs = rows.reduce((sum, r) => {
-      const end = r.endTime ?? r.resolvedAt;
-      const start = r.startTime ?? r.createdAt;
-      if (!end) return sum;
-      return sum + (end.getTime() - start.getTime());
-    }, 0);
-    return totalMs / rows.length / MS_PER_DAY;
+    return averageDaysFromRows(rows);
   }
 
   async resolutionStats(where: Prisma.IncidentWhereInput): Promise<{ averageDays: number | null; count: number }> {
@@ -43,18 +56,87 @@ export class AnalyticsRepository {
       where: resolutionAverageWhere(where),
       select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
     });
-    if (rows.length === 0) {
-      return { averageDays: null, count: 0 };
-    }
-    const totalMs = rows.reduce((sum, r) => {
-      const end = r.endTime ?? r.resolvedAt!;
-      const start = r.startTime ?? r.createdAt;
-      return sum + (end.getTime() - start.getTime());
-    }, 0);
     return {
-      averageDays: totalMs / rows.length / MS_PER_DAY,
+      averageDays: averageDaysFromRows(rows),
       count: rows.length,
     };
+  }
+
+  /**
+   * Sliding-window average of the most recent similar closed incidents
+   * (department+priority → category+priority → city+priority). Does not
+   * mutate official SLA policy values.
+   */
+  async similarResolutionStats(input: {
+    cityId: number;
+    priority: IncidentPriority;
+    serviceDepartmentId?: number | null;
+    categoryId?: number | null;
+    excludeIncidentId?: number;
+    windowSize?: number;
+  }): Promise<SimilarResolutionStats> {
+    const windowSize = input.windowSize ?? SIMILAR_RESOLUTION_WINDOW;
+    const { where, similarity } = similarResolutionWhere(input);
+    const rows = await prisma.incident.findMany({
+      where,
+      orderBy: [{ endTime: "desc" }, { resolvedAt: "desc" }],
+      take: windowSize,
+      select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
+    });
+    return {
+      expectedDays: averageDaysFromRows(rows),
+      sampleCount: rows.length,
+      windowSize,
+      similarity,
+    };
+  }
+
+  /**
+   * Evolution of the city-wide sliding-window average after each recent closure
+   * (useful for dashboards — policy days are never written here).
+   */
+  async slidingWindowTrend(
+    cityId: number,
+    options?: { take?: number; windowSize?: number; priority?: IncidentPriority }
+  ): Promise<SlidingWindowPoint[]> {
+    const take = options?.take ?? 20;
+    const windowSize = options?.windowSize ?? SIMILAR_RESOLUTION_WINDOW;
+    const where = resolutionAverageWhere({
+      cityId,
+      ...(options?.priority ? { priority: options.priority } : {}),
+    });
+    const rows = await prisma.incident.findMany({
+      where,
+      orderBy: [{ endTime: "desc" }, { resolvedAt: "desc" }],
+      take,
+      select: {
+        priority: true,
+        startTime: true,
+        endTime: true,
+        createdAt: true,
+        resolvedAt: true,
+      },
+    });
+    // chronological oldest → newest among the recent sample
+    const chronological = [...rows].reverse();
+    const days: number[] = [];
+    const metas: { at: Date; priority: IncidentPriority }[] = [];
+    for (const row of chronological) {
+      const d = durationDaysFromRow(row);
+      if (d == null) continue;
+      days.push(d);
+      metas.push({
+        at: row.endTime ?? row.resolvedAt ?? row.createdAt,
+        priority: row.priority,
+      });
+    }
+    const series = slidingWindowSeries(days, windowSize);
+    return series.map((point, i) => ({
+      at: metas[i]!.at.toISOString(),
+      expectedDays: point.expectedDays,
+      sampleCount: point.sampleCount,
+      priority: metas[i]!.priority,
+    }));
   }
 
   async technicianPerformance(cityId: number) {

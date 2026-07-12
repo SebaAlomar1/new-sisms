@@ -91,7 +91,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
     aiProvider
   );
   const slaService = new SlaService(slaRepo, slaPolicyService);
-  const dashboardService = new DashboardService(analyticsRepo);
+  const dashboardService = new DashboardService(analyticsRepo, slaPolicyService);
   const cityService = new CityService(cityRepo, cityRequestRepo, userRepo, realtime, slaPolicyService);
   const slaEscalationProcessor = new SlaEscalationProcessor(
     slaRepo,
@@ -119,7 +119,9 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
     auditService,
     notificationService,
     realtime,
-    userRepo
+    userRepo,
+    analyticsRepo,
+    slaPolicyService
   );
 
   return {

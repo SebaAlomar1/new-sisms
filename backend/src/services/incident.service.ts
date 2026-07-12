@@ -1,6 +1,10 @@
 import type { IncidentPriority, IncidentStatus, Role } from "@prisma/client";
 import { AppError } from "../errors/AppError.js";
-import { canCitizenCancel } from "../domain/incident-analytics.js";
+import {
+  canCitizenCancel,
+  compareActualToSlaDays,
+  SIMILAR_RESOLUTION_WINDOW,
+} from "../domain/incident-analytics.js";
 import {
   IncidentRepository,
   type IncidentListFilters,
@@ -9,8 +13,10 @@ import {
 import { ServiceDepartmentRepository } from "../repositories/service-department.repository.js";
 import { CommentRepository } from "../repositories/comment.repository.js";
 import { AuditLogRepository } from "../repositories/audit-log.repository.js";
+import { AnalyticsRepository } from "../repositories/analytics.repository.js";
 import { AiAnalysisService } from "./ai-analysis.service.js";
 import { SlaService } from "./sla.service.js";
+import type { SlaPolicyService } from "./sla-policy.service.js";
 import { AuditService } from "./audit.service.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { NotificationService } from "./notification.service.js";
@@ -30,7 +36,9 @@ export class IncidentService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
     private readonly realtime: IRealTimeEmitter,
-    private readonly users: UserRepository
+    private readonly users: UserRepository,
+    private readonly analytics: AnalyticsRepository,
+    private readonly slaPolicy: SlaPolicyService
   ) {}
 
   /**
@@ -266,9 +274,10 @@ export class IncidentService {
     }
     this.assertIncidentAccess(incident, userId, role);
 
-    const [commentTimeline, auditTimeline] = await Promise.all([
+    const [commentTimeline, auditTimeline, expectedResolution] = await Promise.all([
       this.comments.listByIncident(incidentId),
       this.auditLogs.listByIncident(incidentId),
+      this.buildExpectedResolution(incident),
     ]);
 
     const timeline = [
@@ -284,7 +293,40 @@ export class IncidentService {
       })),
     ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
-    return { incident, timeline };
+    return { incident, timeline, expectedResolution };
+  }
+
+  /**
+   * Expected resolution from the last N similar closed incidents (sliding window).
+   * Official SLA days come from city policy and are never overwritten here.
+   */
+  private async buildExpectedResolution(incident: {
+    id: number;
+    cityId: number;
+    priority: IncidentPriority;
+    categoryId: number;
+    serviceDepartmentId: number | null;
+  }) {
+    const [similar, slaDays] = await Promise.all([
+      this.analytics.similarResolutionStats({
+        cityId: incident.cityId,
+        priority: incident.priority,
+        categoryId: incident.categoryId,
+        serviceDepartmentId: incident.serviceDepartmentId,
+        excludeIncidentId: incident.id,
+        windowSize: SIMILAR_RESOLUTION_WINDOW,
+      }),
+      this.slaPolicy.daysForPriority(incident.cityId, incident.priority),
+    ]);
+
+    return {
+      slaDays,
+      expectedDays: similar.expectedDays,
+      sampleCount: similar.sampleCount,
+      windowSize: similar.windowSize,
+      similarity: similar.similarity,
+      performance: compareActualToSlaDays(similar.expectedDays, slaDays),
+    };
   }
 
   async updateStatus(

@@ -1,4 +1,4 @@
-import type { Incident } from "@prisma/client";
+import type { Incident, NotificationType } from "@prisma/client";
 import { NotificationRepository } from "../repositories/notification.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import type { IRealTimeEmitter } from "./realtime/IRealTimeEmitter.js";

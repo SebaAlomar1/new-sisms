@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { CITY_CODES, deriveCityCode, normalizeCityNameForMatch } from "./cities.js";
 
 /** Arabic letters, spaces, hyphen, tatweel — no Latin digits. */
-const ARABIC_CITY_NAME = /^[\u0621-\u064A\s\-]+$/u;
+const ARABIC_CITY_NAME = /^[\u0621-\u064A\s-]+$/u;
 
 const JUNK_NAME_EN_PREFIXES = [/^test city\b/i, /^approved city\b/i] as const;
 

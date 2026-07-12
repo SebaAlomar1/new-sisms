@@ -2,7 +2,6 @@ import { prisma } from "../lib/prisma.js";
 import { CITIES_SEED } from "../domain/cities.js";
 import {
   dedupeCitiesByNormalizedName,
-  filterDisplayableCities,
   isDisplayableCity,
   isJunkCityRecord,
   isValidArabicCityName,

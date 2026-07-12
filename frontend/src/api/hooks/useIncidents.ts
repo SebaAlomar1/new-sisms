@@ -106,6 +106,14 @@ export type IncidentDetailResponse = {
         };
       }
   >;
+  expectedResolution?: {
+    slaDays: number;
+    expectedDays: number | null;
+    sampleCount: number;
+    windowSize: number;
+    similarity: "department" | "category" | "priority";
+    performance: "better" | "worse" | "on_track" | null;
+  } | null;
 };
 
 export function useCreateIncident() {

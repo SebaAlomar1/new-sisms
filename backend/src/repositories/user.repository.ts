@@ -82,7 +82,7 @@ export class UserRepository {
   async listStaffApproverIds(): Promise<string[]> {
     const rows = await prisma.user.findMany({
       where: { role: "ADMIN" },
-      select: { id: true, email: true },
+      select: { id: true, email: true, role: true },
     });
     return rows.filter((r) => !isSystemAdmin(r)).map((r) => r.id);
   }

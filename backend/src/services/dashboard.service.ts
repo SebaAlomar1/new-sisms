@@ -1,12 +1,18 @@
-import type { Prisma, Role } from "@prisma/client";
+import type { IncidentPriority, Prisma, Role } from "@prisma/client";
+import {
+  SIMILAR_RESOLUTION_WINDOW,
+  compareActualToSlaDays,
+  type SimilarityBasis,
+  type SlaPerformanceVsActual,
+} from "../domain/incident-analytics.js";
 import {
   activeIncidentStatusFilter,
-  adminIncidentWhere,
   adminReportingWhere,
   technicianIncidentWhere,
 } from "../domain/incident-access.js";
 import { AppError } from "../errors/AppError.js";
 import { AnalyticsRepository } from "../repositories/analytics.repository.js";
+import type { SlaPolicyService } from "./sla-policy.service.js";
 
 export type StatusCount = { status: string; count: number };
 export type DayCount = { day: string; count: number };
@@ -34,14 +40,41 @@ function cityIncidentScope(cityId: number): Prisma.IncidentWhereInput {
   return { cityId };
 }
 
+export type PriorityExpectedResolution = {
+  priority: IncidentPriority;
+  /** Official SLA target days — never auto-updated from performance. */
+  slaDays: number;
+  /** Sliding-window average of recent similar closures. */
+  expectedDays: number | null;
+  sampleCount: number;
+  windowSize: number;
+  similarity: SimilarityBasis;
+  performance: SlaPerformanceVsActual | null;
+};
+
 export type SlaCityStats = {
   cityId: number;
   averageResolutionDays: number | null;
   resolutionCount: number;
+  officialSlaDays: {
+    highPriorityDays: number;
+    mediumPriorityDays: number;
+    lowPriorityDays: number;
+  };
+  slidingWindowByPriority: PriorityExpectedResolution[];
+  slidingWindowTrend: {
+    at: string;
+    expectedDays: number;
+    sampleCount: number;
+    priority: IncidentPriority;
+  }[];
 };
 
 export class DashboardService {
-  constructor(private readonly analytics: AnalyticsRepository) {}
+  constructor(
+    private readonly analytics: AnalyticsRepository,
+    private readonly slaPolicy: SlaPolicyService
+  ) {}
 
   /** All incidents (including closed) aggregated by month for the admin monthly chart. */
   async getMonthlyOverview(year: number, cityId: number): Promise<MonthOverviewRow[]> {
@@ -49,11 +82,49 @@ export class DashboardService {
   }
 
   async getSlaCityStats(cityId: number): Promise<SlaCityStats> {
+    const policy = await this.slaPolicy.getPolicy(cityId);
     const resolution = await this.analytics.resolutionStats(cityIncidentScope(cityId));
+    const priorities: IncidentPriority[] = ["HIGH", "MEDIUM", "LOW"];
+    const slidingWindowByPriority = await Promise.all(
+      priorities.map(async (priority) => {
+        const slaDays =
+          priority === "HIGH"
+            ? policy.highPriorityDays
+            : priority === "MEDIUM"
+              ? policy.mediumPriorityDays
+              : policy.lowPriorityDays;
+        const similar = await this.analytics.similarResolutionStats({
+          cityId,
+          priority,
+          windowSize: SIMILAR_RESOLUTION_WINDOW,
+        });
+        return {
+          priority,
+          slaDays,
+          expectedDays: similar.expectedDays,
+          sampleCount: similar.sampleCount,
+          windowSize: similar.windowSize,
+          similarity: similar.similarity,
+          performance: compareActualToSlaDays(similar.expectedDays, slaDays),
+        } satisfies PriorityExpectedResolution;
+      })
+    );
+    const slidingWindowTrend = await this.analytics.slidingWindowTrend(cityId, {
+      take: 20,
+      windowSize: SIMILAR_RESOLUTION_WINDOW,
+    });
+
     return {
       cityId,
       averageResolutionDays: resolution.averageDays,
       resolutionCount: resolution.count,
+      officialSlaDays: {
+        highPriorityDays: policy.highPriorityDays,
+        mediumPriorityDays: policy.mediumPriorityDays,
+        lowPriorityDays: policy.lowPriorityDays,
+      },
+      slidingWindowByPriority,
+      slidingWindowTrend,
     };
   }
 
@@ -67,6 +138,7 @@ export class DashboardService {
       byStatus,
       trend14,
       byDepartment,
+      slaCityStats,
     ] = await Promise.all([
       this.analytics.countIncidents(reportWhere),
       this.analytics.countSlaBreaches(cityIncidentScope(cityId)),
@@ -75,6 +147,7 @@ export class DashboardService {
       this.analytics.incidentsByStatus(reportWhere),
       this.analytics.incidentsCreatedPerDay(reportWhere, 14),
       this.analytics.incidentsByServiceDepartment(reportWhere),
+      this.getSlaCityStats(cityId),
     ]);
     return {
       cityId,
@@ -85,6 +158,11 @@ export class DashboardService {
       byStatus,
       trend14,
       byDepartment,
+      expectedResolution: {
+        officialSlaDays: slaCityStats.officialSlaDays,
+        slidingWindowByPriority: slaCityStats.slidingWindowByPriority,
+        slidingWindowTrend: slaCityStats.slidingWindowTrend,
+      },
     };
   }
 

@@ -298,7 +298,10 @@ function IncidentDetailInner({
               </p>
             </div>
           </section>
-          <IncidentSlaPanel sla={(inc as { sla?: IncidentSla | null }).sla} />
+          <IncidentSlaPanel
+            sla={(inc as { sla?: IncidentSla | null }).sla}
+            expectedResolution={data.expectedResolution}
+          />
         </aside>
       </div>
 

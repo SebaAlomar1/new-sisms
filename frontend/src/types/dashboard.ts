@@ -45,6 +45,28 @@ export type AdminDashboardPayload = {
   byStatus: StatusCountRow[];
   trend14: DayCountRow[];
   byDepartment: DepartmentCountRow[];
+  expectedResolution?: {
+    officialSlaDays: {
+      highPriorityDays: number;
+      mediumPriorityDays: number;
+      lowPriorityDays: number;
+    };
+    slidingWindowByPriority: {
+      priority: "HIGH" | "MEDIUM" | "LOW";
+      slaDays: number;
+      expectedDays: number | null;
+      sampleCount: number;
+      windowSize: number;
+      similarity: "department" | "category" | "priority";
+      performance: "better" | "worse" | "on_track" | null;
+    }[];
+    slidingWindowTrend: {
+      at: string;
+      expectedDays: number;
+      sampleCount: number;
+      priority: "HIGH" | "MEDIUM" | "LOW";
+    }[];
+  };
 };
 
 export type RoleDashboardSummary = {
